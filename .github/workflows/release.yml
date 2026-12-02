@@ -14,7 +14,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory StreamDeck | Out-Null
-          Copy-Item -Recurse app, static, scripts, requirements.txt, instalar.bat, instalar.ps1, iniciar.bat, README.md StreamDeck -ErrorAction SilentlyContinue
+          Copy-Item -Recurse app, static, scripts, requirements.txt, instalar.bat, instalar.ps1, iniciar.bat, iniciar-oculto.vbs, bandeja.bat, bandeja.ps1, detener.bat, README.md StreamDeck -ErrorAction SilentlyContinue
           Compress-Archive -Path StreamDeck -DestinationPath StreamDeck.zip
       - uses: softprops/action-gh-release@v2
         with:

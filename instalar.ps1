@@ -81,14 +81,15 @@ try {
     $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
     $a1 = New-ScheduledTaskAction -Execute $lhmExe -WorkingDirectory $lhmDir
     Register-ScheduledTask -TaskName 'StreamDeck - LibreHardwareMonitor' -Action $a1 -Trigger $trig -Settings $set -RunLevel Highest -User $user -Force | Out-Null
-    $arg = '/c start "StreamDeck" /min "' + (Join-Path $root 'iniciar.bat') + '"'
-    $a2 = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument $arg -WorkingDirectory $root
+    $a2 = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $root 'bandeja.ps1') + '"') -WorkingDirectory $root
     Register-ScheduledTask -TaskName 'StreamDeck - Servidor' -Action $a2 -Trigger $trig -Settings $set -User $user -Force | Out-Null
 
     # 6) Arrancar ahora
     Step "Iniciando"
+    # Si ya habia un servidor corriendo (reinstalacion), se cierra para no chocar en el puerto 8000
+    Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*uvicorn app.main:app*' -or $_.CommandLine -like '*comworker.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Start-ScheduledTask -TaskName 'StreamDeck - LibreHardwareMonitor'
-    Start-ScheduledTask -TaskName 'StreamDeck - Servidor'
+    Start-ScheduledTask -TaskName 'StreamDeck - Servidor'   # abre el icono de la bandeja y arranca el servidor
     $ok = $false
     for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
         Start-Sleep -Seconds 1
@@ -100,10 +101,11 @@ try {
 
     Write-Host ""
     if ($ok) { Write-Host "LISTO. El servidor esta funcionando." -ForegroundColor Green }
-    else { Write-Host "Instalado, pero el servidor no respondio aun. Proba ejecutar iniciar.bat para ver el error." -ForegroundColor Yellow }
+    else { Write-Host "Instalado, pero el servidor no respondio aun. Ejecuta iniciar.bat para ver el error, o mira logs\servidor.log." -ForegroundColor Yellow }
     Write-Host "  En el celular abri:        http://${ip}:8000"
     Write-Host "  Editor (solo en esta PC):  http://localhost:8000/editor"
-    Write-Host "Todo arrancara solo cada vez que inicies sesion en Windows."
+    Write-Host "Todo arrancara solo y con un icono SD junto al reloj cada vez que inicies sesion en Windows."
+    Write-Host "Para cerrarlo: clic derecho en el icono SD > Salir   |   Registro: logs\servidor.log"
 }
 catch {
     Write-Host ""
