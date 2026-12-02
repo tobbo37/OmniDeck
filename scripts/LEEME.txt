@@ -1,0 +1,2 @@
+Carpeta para tus scripts (.bat, .cmd, .ps1, .py).
+Los botones de tipo "script" solo pueden ejecutar archivos de esta carpeta.

@@ -1,0 +1,57 @@
+# Paquetes a deshabilitar en el Galaxy A12 (uno por línea, # = comentario).
+# Se deshabilitan con "pm disable-user --user 0": NO se borra nada, y un Factory Reset lo deja todo igual.
+# Algunos paquetes pueden no existir en tu versión/región: el script los saltea sin error.
+
+# --- Bixby / Samsung Free / Galaxy Store / cuenta Samsung ---
+com.samsung.android.bixby.agent
+com.samsung.android.bixby.service
+com.samsung.android.bixbyvision.framework
+com.samsung.android.app.spage
+com.sec.android.app.samsungapps
+com.samsung.android.mobileservice
+com.samsung.android.scloud
+com.samsung.android.app.tips
+com.samsung.android.stickercenter
+com.samsung.android.themestore
+com.samsung.android.app.galaxyfinder
+com.samsung.android.visionintelligence
+com.samsung.android.aremoji
+com.samsung.android.ardrawing
+com.samsung.android.arzone
+com.samsung.android.kidsinstaller
+com.samsung.android.game.gamehome
+com.samsung.android.game.gametools
+com.sec.android.easyMover.Agent
+com.samsung.android.app.watchmanagerstub
+com.samsung.android.smartswitchassistant
+
+# --- Apps preinstaladas de terceros ---
+com.facebook.system
+com.facebook.appmanager
+com.facebook.services
+com.netflix.partner.activation
+com.microsoft.skydrive
+com.microsoft.office.officehubrow
+
+# --- Google (sin cuenta no sirven de nada) ---
+com.google.android.youtube
+com.google.android.videos
+com.google.android.apps.tachyon
+com.google.android.apps.photos
+com.google.android.apps.docs
+com.google.android.apps.maps
+com.google.android.gm
+com.google.android.music
+com.google.android.apps.youtube.music
+
+# --- Samsung: apps de uso cotidiano ---
+com.samsung.android.messaging
+com.samsung.android.dialer
+com.samsung.android.incallui
+com.samsung.android.contacts
+com.samsung.android.calendar
+com.samsung.android.email.provider
+com.sec.android.app.popupcalculator
+com.sec.android.app.voicenote
+com.sec.android.gallery3d
+com.sec.android.app.camera

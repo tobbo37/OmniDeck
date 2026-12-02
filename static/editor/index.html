@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Editor · StreamDeck</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0; background: #eef2f7; color: #0f172a;
+            font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+        }
+
+        header {
+            position: sticky; top: 0; z-index: 10;
+            background: #ffffff; border-bottom: 1px solid #cbd5e1; padding: 12px 20px;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        }
+
+        header h1 { margin: 0; font-size: 17px; font-weight: 800; }
+        .head-actions { display: flex; align-items: center; gap: 8px; }
+        .status-msg { font-size: 12px; font-weight: 700; color: #059669; min-height: 18px; }
+        .status-msg.err { color: #dc2626; }
+
+        .btn {
+            border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; border-radius: 8px;
+            padding: 7px 13px; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn:hover { background: #e2e8f0; }
+        .btn:disabled { opacity: 0.5; cursor: default; }
+        .btn-primary { background: #10b981; border-color: #059669; color: #ffffff; }
+        .btn-primary:hover { background: #059669; }
+        .btn-danger { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+        .btn-danger:hover { background: #fecaca; }
+        .btn-small { padding: 4px 9px; }
+
+        .layout {
+            max-width: 1280px; margin: 18px auto; padding: 0 18px 40px;
+            display: grid; grid-template-columns: 330px 1fr; gap: 16px; align-items: start;
+        }
+        @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+        .card {
+            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px;
+            padding: 14px 16px; margin-bottom: 14px;
+        }
+        .card h2 {
+            margin: 0 0 12px; font-size: 12px; font-weight: 800; text-transform: uppercase;
+            letter-spacing: 0.06em; color: #475569;
+        }
+        .card p { margin: 0 0 10px; font-size: 12px; color: #475569; line-height: 1.45; }
+
+        .field { margin-bottom: 10px; }
+        .field label { display: block; font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+        .field input, .field select, .field textarea {
+            width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 9px;
+            font-size: 12px; color: #0f172a; background: #f8fafc; font-family: inherit;
+        }
+        .field input, .field select { height: 34px; }
+        .field textarea { padding: 8px 9px; min-height: 92px; font-family: Consolas, monospace; resize: vertical; }
+        .field input.bad { border-color: #ef4444; background: #fef2f2; }
+        .field .hint { font-size: 10.5px; color: #64748b; margin-top: 3px; }
+
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .row-path { display: flex; gap: 6px; }
+        .row-path input { flex: 1; min-width: 0; }
+
+        .buttons-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+        .buttons-head h2 { margin: 0; }
+
+        .buttons-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+
+        .btn-card {
+            background: #f8fafc; border: 1px solid #cbd5e1; border-top: 3px solid #2563eb;
+            border-radius: 11px; padding: 11px; display: flex; flex-direction: column; gap: 6px;
+        }
+        .btn-card.t-open_spotify { border-top-color: #10b981; background: #f0fdf4; }
+        .btn-card.t-open_mixer { border-top-color: #2563eb; background: #eff6ff; }
+
+        .btn-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .btn-index { font-size: 11px; font-weight: 800; color: #64748b; }
+        .top-tools { display: flex; gap: 4px; }
+
+        .icon-row { display: flex; align-items: center; gap: 8px; }
+        .icon-thumb {
+            width: 40px; height: 40px; border-radius: 9px; object-fit: contain; background: #ffffff;
+            border: 1px solid #cbd5e1; padding: 3px; flex-shrink: 0;
+        }
+        .icon-row select { flex: 1; min-width: 0; }
+        .icon-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+        .btn-card > .hint { font-size: 11px; color: #64748b; line-height: 1.4; }
+        .empty { text-align: center; color: #64748b; font-size: 13px; padding: 24px 0; }
+        .note-ok { color: #059669; font-weight: 700; }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>Editor · StreamDeck</h1>
+        <div class="head-actions">
+            <span id="statusMsg" class="status-msg"></span>
+            <a class="btn" href="/" target="_blank">Abrir Deck</a>
+            <button type="button" class="btn btn-primary" onclick="saveConfig()">Guardar cambios</button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <div>
+            <section class="card">
+                <h2>Ajustes generales</h2>
+                <div class="row-2">
+                    <div class="field">
+                        <label for="gridCols">Columnas del deck</label>
+                        <select id="gridCols">
+                            <option value="2">2 columnas</option>
+                            <option value="3">3 columnas</option>
+                            <option value="4">4 columnas</option>
+                            <option value="5">5 columnas</option>
+                            <option value="6">6 columnas</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="telemetryInterval">Actualizar cada (seg)</label>
+                        <input id="telemetryInterval" type="number" step="0.5" min="0.5" max="30" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="lhmUrl">URL de LibreHardwareMonitor</label>
+                    <input id="lhmUrl" type="text" placeholder="http://127.0.0.1:8085/data.json" />
+                </div>
+                <div class="row-2">
+                    <div class="field">
+                        <label for="pingHost">Ping a (servidor)</label>
+                        <input id="pingHost" type="text" placeholder="1.1.1.1" />
+                    </div>
+                    <div class="field">
+                        <label for="pingPort">Puerto</label>
+                        <input id="pingPort" type="number" min="1" max="65535" placeholder="443" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="lanToken">Token de red (opcional)</label>
+                    <input id="lanToken" type="text" placeholder="Dejar vacío si no usás token" />
+                    <div class="hint">Si lo completás, el celular debe abrir <b>/?token=TU_TOKEN</b>.</div>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>Clima</h2>
+                <div class="field">
+                    <label for="weatherCity">Ciudad</label>
+                    <input id="weatherCity" type="text" placeholder="La Plata" />
+                </div>
+                <div class="row-2">
+                    <div class="field">
+                        <label for="weatherLat">Latitud</label>
+                        <input id="weatherLat" type="number" step="0.01" />
+                    </div>
+                    <div class="field">
+                        <label for="weatherLon">Longitud</label>
+                        <input id="weatherLon" type="number" step="0.01" />
+                    </div>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2>Pantalla del celular</h2>
+                <p>El orden y la forma de las secciones se cambian <b>desde el celular</b>: mantené apretada
+                    cualquier sección y se activa el modo edición.</p>
+                <button type="button" class="btn btn-danger" onclick="resetLayout()">Restablecer diseño del celular</button>
+            </section>
+        </div>
+
+        <section class="card">
+            <div class="buttons-head">
+                <h2>Botones del Deck</h2>
+                <button type="button" class="btn btn-primary" onclick="addButton()">+ Agregar botón</button>
+            </div>
+            <div id="buttonsList" class="buttons-list"></div>
+        </section>
+    </div>
+
+    <script>
+        (function () {
+            var configData = { settings: {}, buttons: [] };
+            var availableIcons = [];
+            var scripts = [];
+            var dirty = false;
+
+            var TYPES = [
+                { v: "launch", t: "Abrir programa o archivo" },
+                { v: "hotkey", t: "Atajo de teclado" },
+                { v: "url", t: "Abrir enlace web" },
+                { v: "script", t: "Ejecutar script (carpeta scripts/)" },
+                { v: "text", t: "Escribir texto" },
+                { v: "system", t: "Comando del sistema" },
+                { v: "open_spotify", t: "Abrir Spotify + Mixer" },
+                { v: "open_mixer", t: "Abrir el Mixer" },
+                { v: "json", t: "Avanzado (JSON / macro)" }
+            ];
+            var SYSTEM_CMDS = [
+                ["media_play_pause", "Play / Pausa"], ["media_next", "Siguiente tema"], ["media_prev", "Tema anterior"],
+                ["volume_up", "Subir volumen"], ["volume_down", "Bajar volumen"], ["mute", "Silenciar salida"],
+                ["mic_mute", "Silenciar micrófono"], ["cycle_output", "Cambiar salida de audio"],
+                ["cycle_input", "Cambiar entrada de audio"]
+            ];
+            var BLANK_GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+            function $(id) { return document.getElementById(id); }
+
+            function setStatus(text, isErr) {
+                var el = $("statusMsg");
+                el.textContent = text;
+                el.className = isErr ? "status-msg err" : "status-msg";
+            }
+
+            function markDirty() { dirty = true; }
+            window.addEventListener("beforeunload", function (e) {
+                if (dirty) { e.preventDefault(); e.returnValue = ""; }
+            });
+
+            function api(url, method, body) {
+                var opts = { method: method || "GET", headers: {} };
+                if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+                return fetch(url, opts).then(function (r) {
+                    return r.json().catch(function () { return {}; }).then(function (j) {
+                        if (!r.ok) throw new Error(j.detail || ("HTTP " + r.status));
+                        return j;
+                    });
+                });
+            }
+
+            function newId() { return "btn_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+
+            // ----- Argumentos: "-a "ruta con espacios" -b" <-> ["-a", "ruta con espacios", "-b"] -----
+            function splitArgs(str) {
+                var out = [], cur = "", q = false, had = false;
+                for (var i = 0; i < str.length; i++) {
+                    var c = str[i];
+                    if (c === '"') { q = !q; had = true; }
+                    else if (/\s/.test(c) && !q) { if (cur || had) { out.push(cur); cur = ""; had = false; } }
+                    else { cur += c; }
+                }
+                if (cur || had) out.push(cur);
+                return out;
+            }
+            function joinArgs(list) {
+                return (list || []).map(function (a) { return /\s/.test(a) ? '"' + a + '"' : a; }).join(" ");
+            }
+
+            function kindOf(b) {
+                var t = b.action && b.action.type;
+                for (var i = 0; i < TYPES.length; i++) if (TYPES[i].v === t && t !== "json") return t;
+                return "json";
+            }
+
+            function defaultAction(kind) {
+                switch (kind) {
+                    case "launch": return { type: "launch", path: "", args: [] };
+                    case "hotkey": return { type: "hotkey", keys: "" };
+                    case "url": return { type: "url", url: "https://" };
+                    case "script": return { type: "script", file: scripts[0] || "" };
+                    case "text": return { type: "text", text: "" };
+                    case "system": return { type: "system", cmd: "media_play_pause" };
+                    case "open_spotify": return { type: "open_spotify" };
+                    case "open_mixer": return { type: "open_mixer" };
+                    default: return { type: "macro", steps: [{ type: "hotkey", keys: "windows+d" }, { type: "delay", ms: 300 }] };
+                }
+            }
+
+            function baseName(p) {
+                var n = String(p || "").replace(/\\/g, "/").split("/").pop() || "";
+                return n.replace(/\.[^.]+$/, "");
+            }
+
+            function renderSettings() {
+                var s = configData.settings || {};
+                var w = s.weather || {};
+                var cols = (s.grid && s.grid.cols) || s.grid_cols || 4;
+                $("gridCols").value = String(cols);
+                $("telemetryInterval").value = s.telemetry_interval != null ? s.telemetry_interval : 1.5;
+                $("lhmUrl").value = s.lhm_url || "";
+                $("pingHost").value = s.ping_host || "";
+                $("pingPort").value = s.ping_port || "";
+                $("lanToken").value = s.lan_token || "";
+                $("weatherCity").value = w.city || "La Plata";
+                $("weatherLat").value = w.lat != null ? w.lat : -34.92;
+                $("weatherLon").value = w.lon != null ? w.lon : -57.95;
+            }
+
+            function field(labelText, control, hint) {
+                var f = document.createElement("div");
+                f.className = "field";
+                var l = document.createElement("label");
+                l.textContent = labelText;
+                f.appendChild(l);
+                f.appendChild(control);
+                if (hint) {
+                    var h = document.createElement("div");
+                    h.className = "hint";
+                    h.textContent = hint;
+                    f.appendChild(h);
+                }
+                return f;
+            }
+
+            function textInput(value, onInput, placeholder) {
+                var i = document.createElement("input");
+                i.type = "text";
+                i.value = value || "";
+                if (placeholder) i.placeholder = placeholder;
+                i.oninput = function () { i.classList.remove("bad"); onInput(i.value); markDirty(); };
+                return i;
+            }
+
+            function smallBtn(text, cls, onClick, title) {
+                var b = document.createElement("button");
+                b.type = "button";
+                b.className = "btn btn-small" + (cls ? " " + cls : "");
+                b.textContent = text;
+                if (title) b.title = title;
+                b.onclick = onClick;
+                return b;
+            }
+
+            function renderButtons() {
+                var container = $("buttonsList");
+                container.innerHTML = "";
+                var btns = configData.buttons || [];
+                if (!btns.length) {
+                    var em = document.createElement("div");
+                    em.className = "empty";
+                    em.textContent = "No hay botones todavía. Tocá “+ Agregar botón”.";
+                    container.appendChild(em);
+                    return;
+                }
+
+                btns.forEach(function (b, idx) {
+                    if (!b.action || typeof b.action !== "object") b.action = defaultAction("launch");
+                    var kind = kindOf(b);
+                    var act = b.action;
+
+                    var card = document.createElement("div");
+                    card.className = "btn-card t-" + kind;
+                    card.setAttribute("data-idx", idx);
+
+                    // --- cabecera: número + subir / bajar / eliminar ---
+                    var top = document.createElement("div");
+                    top.className = "btn-card-top";
+                    var idxEl = document.createElement("span");
+                    idxEl.className = "btn-index";
+                    idxEl.textContent = "#" + (idx + 1);
+                    var tools = document.createElement("div");
+                    tools.className = "top-tools";
+                    tools.appendChild(smallBtn("◀", "", function () { moveBtn(idx, -1); }, "Mover antes"));
+                    tools.appendChild(smallBtn("▶", "", function () { moveBtn(idx, 1); }, "Mover después"));
+                    tools.appendChild(smallBtn("Eliminar", "btn-danger", function () {
+                        if (confirm("¿Eliminar el botón “" + (b.label || "sin nombre") + "”?")) {
+                            configData.buttons.splice(idx, 1);
+                            markDirty();
+                            renderButtons();
+                        }
+                    }));
+                    top.appendChild(idxEl);
+                    top.appendChild(tools);
+                    card.appendChild(top);
+
+                    // --- etiqueta ---
+                    card.appendChild(field("Nombre del botón", textInput(b.label, function (v) { b.label = v; })));
+
+                    // --- tipo de acción ---
+                    var selType = document.createElement("select");
+                    TYPES.forEach(function (ti) {
+                        var op = document.createElement("option");
+                        op.value = ti.v;
+                        op.textContent = ti.t;
+                        if (ti.v === kind) op.selected = true;
+                        selType.appendChild(op);
+                    });
+                    selType.onchange = function () {
+                        b.action = defaultAction(selType.value);
+                        markDirty();
+                        renderButtons();
+                    };
+                    card.appendChild(field("¿Qué hace?", selType));
+
+                    // --- campos según el tipo ---
+                    if (kind === "launch") {
+                        var pathInp = textInput(act.path, function (v) { act.path = v; },
+                            "C:\\Program Files\\Programa\\programa.exe");
+                        pathInp.setAttribute("data-role", "path");
+                        var rp = document.createElement("div");
+                        rp.className = "row-path";
+                        rp.appendChild(pathInp);
+                        var browse = smallBtn("Examinar…", "", function () {
+                            browse.disabled = true;
+                            setStatus("Se abrió el selector de archivos en tu PC…");
+                            api("/api/pick_file", "POST", {}).then(function (res) {
+                                browse.disabled = false;
+                                if (!res.path) { setStatus(""); return; }
+                                act.path = res.path;
+                                var def = !b.label || /^Bot[oó]n \d+$/.test(b.label);
+                                if (def) b.label = baseName(res.path);
+                                markDirty();
+                                if (!b.icon) {
+                                    api("/api/icons/from_exe", "POST", { path: res.path }).then(function (ic) {
+                                        b.icon = ic.path;
+                                        if (availableIcons.indexOf(ic.path) === -1) availableIcons.push(ic.path);
+                                        renderButtons();
+                                    }).catch(function () { renderButtons(); });
+                                } else { renderButtons(); }
+                                setStatus("Ruta cargada");
+                            }).catch(function (err) {
+                                browse.disabled = false;
+                                setStatus(err.message, true);
+                            });
+                        }, "Elegir el archivo con el explorador de Windows");
+                        rp.appendChild(browse);
+                        card.appendChild(field("Ruta del programa en tu PC", rp,
+                            "Podés pegar la ruta o usar Examinar. También sirve un acceso directo (.lnk) o %VARIABLES%."));
+                        card.appendChild(field("Argumentos (opcional)",
+                            textInput(joinArgs(act.args), function (v) { act.args = splitArgs(v); }, "--fullscreen")));
+                    } else if (kind === "hotkey") {
+                        card.appendChild(field("Atajo", textInput(act.keys, function (v) { act.keys = v; }, "ctrl+shift+m"),
+                            "Teclas unidas con +, por ejemplo windows+d o ctrl+alt+supr."));
+                    } else if (kind === "url") {
+                        card.appendChild(field("Dirección web", textInput(act.url, function (v) { act.url = v; }, "https://…")));
+                    } else if (kind === "script") {
+                        var ss = document.createElement("select");
+                        var list = scripts.slice();
+                        if (act.file && list.indexOf(act.file) === -1) list.unshift(act.file);
+                        if (!list.length) list.push("");
+                        list.forEach(function (n) {
+                            var op = document.createElement("option");
+                            op.value = n;
+                            op.textContent = n || "(no hay scripts en la carpeta scripts/)";
+                            if (n === act.file) op.selected = true;
+                            ss.appendChild(op);
+                        });
+                        ss.onchange = function () { act.file = ss.value; markDirty(); };
+                        card.appendChild(field("Script", ss, "Se ejecutan los .bat, .ps1 y .py de la carpeta scripts/ de tu proyecto."));
+                    } else if (kind === "text") {
+                        card.appendChild(field("Texto a escribir", textInput(act.text, function (v) { act.text = v; })));
+                    } else if (kind === "system") {
+                        var sc = document.createElement("select");
+                        SYSTEM_CMDS.forEach(function (c) {
+                            var op = document.createElement("option");
+                            op.value = c[0];
+                            op.textContent = c[1];
+                            if (c[0] === act.cmd) op.selected = true;
+                            sc.appendChild(op);
+                        });
+                        sc.onchange = function () { act.cmd = sc.value; markDirty(); };
+                        card.appendChild(field("Comando", sc));
+                    } else if (kind === "json") {
+                        var ta = document.createElement("textarea");
+                        ta.value = JSON.stringify(act, null, 2);
+                        ta.oninput = function () {
+                            try { b.action = JSON.parse(ta.value); ta.style.borderColor = ""; markDirty(); }
+                            catch (e) { ta.style.borderColor = "#ef4444"; }
+                        };
+                        card.appendChild(field("Acción en JSON", ta,
+                            "Para macros: {\"type\":\"macro\",\"steps\":[…]}. Tipos: system, hotkey, text, launch, url, script, delay."));
+                    } else if (kind === "open_spotify") {
+                        var p1 = document.createElement("div");
+                        p1.className = "hint";
+                        p1.textContent = "Abre Spotify si está cerrado y muestra el Mixer con Spotify elegido.";
+                        card.appendChild(p1);
+                    } else if (kind === "open_mixer") {
+                        var p2 = document.createElement("div");
+                        p2.className = "hint";
+                        p2.textContent = "Abre el Mixer (programas con audio, volumen y reproductor de cada uno).";
+                        card.appendChild(p2);
+                    }
+
+                    // --- ícono ---
+                    var fIcon = document.createElement("div");
+                    fIcon.className = "field";
+                    var il = document.createElement("label");
+                    il.textContent = "Ícono";
+                    fIcon.appendChild(il);
+                    var rowIcon = document.createElement("div");
+                    rowIcon.className = "icon-row";
+                    var thumb = document.createElement("img");
+                    thumb.className = "icon-thumb";
+                    thumb.src = b.icon || BLANK_GIF;
+                    thumb.alt = "";
+                    var selIcon = document.createElement("select");
+                    var eo = document.createElement("option");
+                    eo.value = "";
+                    eo.textContent = "Sin ícono";
+                    selIcon.appendChild(eo);
+                    var all = availableIcons.slice();
+                    if (b.icon && all.indexOf(b.icon) === -1) all.unshift(b.icon);
+                    all.forEach(function (ic) {
+                        var op = document.createElement("option");
+                        op.value = ic;
+                        op.textContent = ic.replace("/icons/", "");
+                        if (b.icon === ic) op.selected = true;
+                        selIcon.appendChild(op);
+                    });
+                    selIcon.onchange = function () { b.icon = selIcon.value; thumb.src = b.icon || BLANK_GIF; markDirty(); };
+                    rowIcon.appendChild(thumb);
+                    rowIcon.appendChild(selIcon);
+                    fIcon.appendChild(rowIcon);
+
+                    var itools = document.createElement("div");
+                    itools.className = "icon-tools";
+                    var fileInp = document.createElement("input");
+                    fileInp.type = "file";
+                    fileInp.accept = ".png,.svg,.jpg,.jpeg,.webp";
+                    fileInp.style.display = "none";
+                    fileInp.onchange = function () {
+                        if (!fileInp.files || !fileInp.files[0]) return;
+                        var fd = new FormData();
+                        fd.append("file", fileInp.files[0]);
+                        fetch("/api/icons", { method: "POST", body: fd })
+                            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || "Error"); return j; }); })
+                            .then(function (res) {
+                                if (availableIcons.indexOf(res.path) === -1) availableIcons.push(res.path);
+                                b.icon = res.path;
+                                markDirty();
+                                renderButtons();
+                                setStatus("Ícono subido");
+                            })
+                            .catch(function (e) { setStatus("No se pudo subir el ícono: " + e.message, true); });
+                    };
+                    itools.appendChild(smallBtn("Subir imagen…", "", function () { fileInp.click(); }, "PNG, SVG, JPG o WEBP (máx. 512 KB)"));
+                    if (kind === "launch") {
+                        itools.appendChild(smallBtn("Usar ícono del programa", "", function () {
+                            if (!act.path) { setStatus("Primero elegí la ruta del programa", true); return; }
+                            api("/api/icons/from_exe", "POST", { path: act.path }).then(function (ic) {
+                                b.icon = ic.path;
+                                if (availableIcons.indexOf(ic.path) === -1) availableIcons.push(ic.path);
+                                markDirty();
+                                renderButtons();
+                                setStatus("Ícono tomado del programa");
+                            }).catch(function (e) { setStatus(e.message, true); });
+                        }));
+                    }
+                    if (b.icon) {
+                        itools.appendChild(smallBtn("Quitar", "", function () { b.icon = ""; markDirty(); renderButtons(); }));
+                    }
+                    itools.appendChild(fileInp);
+                    fIcon.appendChild(itools);
+                    card.appendChild(fIcon);
+
+                    // --- probar ---
+                    if (kind !== "open_mixer" && kind !== "open_spotify") {
+                        var foot = document.createElement("div");
+                        foot.className = "icon-tools";
+                        foot.appendChild(smallBtn("▶ Probar este botón", "", function () {
+                            api("/api/test_action", "POST", b.action).then(function (res) {
+                                if (res.ok === false) setStatus(res.err || "No se pudo ejecutar", true);
+                                else setStatus("Botón ejecutado en la PC");
+                            }).catch(function (e) { setStatus(e.message, true); });
+                        }));
+                        card.appendChild(foot);
+                    }
+
+                    container.appendChild(card);
+                });
+            }
+
+            function moveBtn(idx, d) {
+                var j = idx + d, a = configData.buttons;
+                if (j < 0 || j >= a.length) return;
+                var t = a[idx]; a[idx] = a[j]; a[j] = t;
+                markDirty();
+                renderButtons();
+            }
+
+            window.addButton = function () {
+                if (!Array.isArray(configData.buttons)) configData.buttons = [];
+                var n = configData.buttons.length + 1;
+                configData.buttons.push({ id: newId(), label: "Botón " + n, icon: "", color: "#2563eb", action: defaultAction("launch") });
+                markDirty();
+                renderButtons();
+                var cards = document.querySelectorAll(".btn-card");
+                var last = cards[cards.length - 1];
+                if (last) {
+                    last.scrollIntoView({ behavior: "smooth", block: "center" });
+                    var p = last.querySelector("[data-role=path]");
+                    if (p) p.focus();
+                }
+            };
+
+            // Revisa que cada botón tenga lo mínimo para funcionar
+            function validate() {
+                var cards = document.querySelectorAll(".btn-card");
+                var firstBad = null;
+                configData.buttons.forEach(function (b, i) {
+                    var a = b.action || {}, missing = false, el = null;
+                    if (a.type === "launch" && !String(a.path || "").trim()) { missing = true; el = cards[i] && cards[i].querySelector("[data-role=path]"); }
+                    if (a.type === "hotkey" && !String(a.keys || "").trim()) missing = true;
+                    if (a.type === "url" && !/^https?:\/\/.+/i.test(String(a.url || ""))) missing = true;
+                    if (a.type === "script" && !a.file) missing = true;
+                    if (a.type === "text" && !a.text) missing = true;
+                    if (missing) {
+                        if (el) el.classList.add("bad");
+                        if (!firstBad) firstBad = { card: cards[i], n: i + 1 };
+                    }
+                });
+                return firstBad;
+            }
+
+            window.saveConfig = function () {
+                var bad = validate();
+                if (bad) {
+                    bad.card.scrollIntoView({ behavior: "smooth", block: "center" });
+                    setStatus("Al botón #" + bad.n + " le falta completar lo que hace (ruta, atajo, enlace…)", true);
+                    return;
+                }
+                var s = configData.settings = configData.settings || {};
+                s.grid = { cols: Number($("gridCols").value) || 4, rows: (s.grid && s.grid.rows) || 2 };
+                delete s.grid_cols;
+                s.telemetry_interval = Number($("telemetryInterval").value) || 1.5;
+                s.lhm_url = $("lhmUrl").value.trim();
+                s.lan_token = $("lanToken").value.trim();
+                var ph = $("pingHost").value.trim(), pp = Number($("pingPort").value);
+                if (ph) s.ping_host = ph; else delete s.ping_host;
+                if (pp >= 1 && pp <= 65535) s.ping_port = pp; else delete s.ping_port;
+                s.weather = {
+                    city: $("weatherCity").value.trim() || "La Plata",
+                    lat: Number($("weatherLat").value) || -34.92,
+                    lon: Number($("weatherLon").value) || -57.95
+                };
+                configData.buttons.forEach(function (b) {
+                    if (!b.id) b.id = newId();
+                    if (!b.color) b.color = "#2563eb";
+                    b.label = (b.label || "").trim() || "Botón";
+                });
+
+                var body = Object.assign({}, configData);
+                delete body.layout;          // el diseño del celular lo maneja el propio celular
+                api("/api/config", "PUT", body).then(function () {
+                    dirty = false;
+                    setStatus("Guardado y enviado al deck");
+                }).catch(function (err) { setStatus("Error al guardar: " + err.message, true); });
+            };
+
+            window.resetLayout = function () {
+                if (!confirm("¿Volver el celular al diseño original? Se pierde el orden que armaste.")) return;
+                var body = Object.assign({}, configData, { layout: null });
+                api("/api/config", "PUT", body).then(function () {
+                    setStatus("Diseño del celular restablecido");
+                }).catch(function (err) { setStatus("Error: " + err.message, true); });
+            };
+
+            Promise.all([
+                api("/api/config"),
+                api("/api/icons").catch(function () { return []; }),
+                api("/api/scripts").catch(function () { return []; })
+            ]).then(function (res) {
+                configData = res[0] || { settings: {}, buttons: [] };
+                configData.settings = configData.settings || {};
+                configData.buttons = Array.isArray(configData.buttons) ? configData.buttons : [];
+                if (Array.isArray(res[1])) availableIcons = res[1];
+                if (Array.isArray(res[2])) scripts = res[2];
+                renderSettings();
+                renderButtons();
+                ["gridCols", "telemetryInterval", "lhmUrl", "pingHost", "pingPort", "lanToken", "weatherCity", "weatherLat", "weatherLon"]
+                    .forEach(function (id) { $(id).addEventListener("input", markDirty); });
+            }).catch(function () {
+                renderSettings();
+                renderButtons();
+                setStatus("No se pudo leer /api/config: ¿está corriendo el servidor?", true);
+            });
+        })();
+    </script>
+</body>
+
+</html>

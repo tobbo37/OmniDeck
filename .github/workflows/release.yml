@@ -1,0 +1,22 @@
+# Al publicar una etiqueta (git tag v1.0.0 && git push --tags) crea StreamDeck.zip en "Releases".
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  zip:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Armar zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory StreamDeck | Out-Null
+          Copy-Item -Recurse app, static, scripts, requirements.txt, instalar.bat, instalar.ps1, iniciar.bat, README.md StreamDeck -ErrorAction SilentlyContinue
+          Compress-Archive -Path StreamDeck -DestinationPath StreamDeck.zip
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: StreamDeck.zip
+          generate_release_notes: true

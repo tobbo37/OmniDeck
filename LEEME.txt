@@ -1,0 +1,9 @@
+# StreamDeck Dashboard
+Panel de control para el celular (volumen, multimedia, telemetria, botones).
+
+## Instalacion
+1. Descarga StreamDeck.zip desde Releases y descomprimilo.
+2. Doble clic en instalar.bat (acepta el permiso de administrador).
+3. En el celular abri la direccion que aparece al final (http://IP:8000).
+
+Editor de botones (solo en la PC): http://localhost:8000/editor
