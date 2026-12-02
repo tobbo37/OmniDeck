@@ -24,3 +24,6 @@ dist/
 build/
 
 LibreHardwareMonitor/
+
+platform-tools/
+adb/backup_*/
