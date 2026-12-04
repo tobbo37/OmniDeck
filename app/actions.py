@@ -9,8 +9,9 @@ import os
 import subprocess
 import sys
 
-from . import audio, media
+from . import audio, media, memtools
 from .config_store import SCRIPTS_DIR, store
+from .hub import hub
 
 try:
     import keyboard
@@ -41,6 +42,23 @@ async def open_spotify_if_needed() -> None:
     await asyncio.to_thread(os.startfile, "spotify:")
 
 
+async def free_ram() -> None:
+    """Libera RAM en la PC y avisa el resultado a los celulares (aparece como aviso en pantalla)."""
+    res = await asyncio.to_thread(memtools.free_ram)
+    if res.get("ok"):
+        mb = res["freed_mb"]
+        txt = ("RAM liberada: %.1f GB" % (mb / 1024) if mb >= 1024 else "RAM liberada: %d MB" % mb)
+        txt += " · en uso %d%%" % res["used_pct"]
+    else:
+        txt = res.get("err") or "No se pudo liberar la RAM"
+    log.info("free_ram: %s", res)
+    await hub.broadcast("toast", {"msg": txt}, cache=False)
+
+
+async def _noop() -> None:
+    return None
+
+
 async def system_cmd(cmd: str, value=None) -> None:
     """Comandos de sistema: se usan tanto desde botones como desde los widgets del dashboard."""
     audio_cfg = store.data.get("audio", {})
@@ -55,6 +73,8 @@ async def system_cmd(cmd: str, value=None) -> None:
         "cycle_output": lambda: audio.cycle("output", audio_cfg.get("favorites_output", [])),
         "cycle_input": lambda: audio.cycle("input", audio_cfg.get("favorites_input", [])),
         "open_spotify": open_spotify_if_needed,
+        "free_ram": free_ram,
+        "open_eq": _noop,      # lo resuelve el propio dashboard (abre el ecualizador)
     }
     fn = table.get(cmd)
     if fn:

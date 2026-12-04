@@ -82,7 +82,14 @@
 
         .btn-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .btn-index { font-size: 11px; font-weight: 800; color: #64748b; }
-        .top-tools { display: flex; gap: 4px; }
+        .top-tools { display: flex; gap: 4px; align-items: center; }
+        .pill-def { font-size: 10px; font-weight: 800; color: #1d4ed8; background: #dbeafe; border-radius: 999px; padding: 3px 9px; }
+        .vis-chk { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #334155; cursor: pointer; margin-right: 4px; }
+        .vis-chk input { width: 15px; height: 15px; }
+        .btn-card.hidden-btn { opacity: 0.6; }
+        .color-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .color-row input[type=color] { width: 44px; height: 34px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
+        .color-sw { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #cbd5e1; flex-shrink: 0; }
 
         .icon-row { display: flex; align-items: center; gap: 8px; }
         .icon-thumb {
@@ -327,6 +334,39 @@
                 return b;
             }
 
+            // Color que más se ve en un ícono (misma idea que en el celular)
+            function editorDominant(src, cb) {
+                var img = new Image();
+                img.onload = function () {
+                    var out = null;
+                    try {
+                        var S = 32, cv = document.createElement("canvas");
+                        cv.width = cv.height = S;
+                        var cx = cv.getContext("2d");
+                        cx.drawImage(img, 0, 0, S, S);
+                        var d = cx.getImageData(0, 0, S, S).data, bk = {}, best = null, bn = 0;
+                        for (var i = 0; i < d.length; i += 4) {
+                            if (d[i + 3] < 128) continue;
+                            var r = d[i], g = d[i + 1], bb = d[i + 2];
+                            var mx = Math.max(r, g, bb), mn = Math.min(r, g, bb);
+                            var sat = mx ? (mx - mn) / mx : 0, lum = (mx + mn) / 510;
+                            if (sat < 0.28 || lum > 0.93 || lum < 0.12) continue;
+                            var k = ((r >> 5) << 6) | ((g >> 5) << 3) | (bb >> 5);
+                            var e = bk[k] || (bk[k] = { n: 0, r: 0, g: 0, b: 0 });
+                            e.n++; e.r += r; e.g += g; e.b += bb;
+                            if (e.n > bn) { bn = e.n; best = e; }
+                        }
+                        if (best) {
+                            var hx = function (v) { var t = Math.round(v / best.n).toString(16); return t.length < 2 ? "0" + t : t; };
+                            out = "#" + hx(best.r) + hx(best.g) + hx(best.b);
+                        }
+                    } catch (e2) { out = null; }
+                    cb(out);
+                };
+                img.onerror = function () { cb(null); };
+                img.src = src;
+            }
+
             function renderButtons() {
                 var container = $("buttonsList");
                 container.innerHTML = "";
@@ -358,13 +398,36 @@
                     tools.className = "top-tools";
                     tools.appendChild(smallBtn("◀", "", function () { moveBtn(idx, -1); }, "Mover antes"));
                     tools.appendChild(smallBtn("▶", "", function () { moveBtn(idx, 1); }, "Mover después"));
-                    tools.appendChild(smallBtn("Eliminar", "btn-danger", function () {
-                        if (confirm("¿Eliminar el botón “" + (b.label || "sin nombre") + "”?")) {
-                            configData.buttons.splice(idx, 1);
-                            markDirty();
-                            renderButtons();
-                        }
-                    }));
+                    var visLbl = document.createElement("label");
+                    visLbl.className = "vis-chk";
+                    visLbl.title = "Si lo desmarcás, el botón no aparece en el celular (no se borra)";
+                    var visChk = document.createElement("input");
+                    visChk.type = "checkbox";
+                    visChk.checked = b.enabled !== false;
+                    visChk.onchange = function () {
+                        b.enabled = visChk.checked;
+                        card.classList.toggle("hidden-btn", !b.enabled);
+                        markDirty();
+                    };
+                    visLbl.appendChild(visChk);
+                    visLbl.appendChild(document.createTextNode("Visible"));
+                    card.classList.toggle("hidden-btn", b.enabled === false);
+                    tools.appendChild(visLbl);
+                    if (b.builtin) {
+                        var pd = document.createElement("span");
+                        pd.className = "pill-def";
+                        pd.textContent = "Predeterminado";
+                        pd.title = "Viene con OmniDeck: se puede ocultar pero no borrar";
+                        tools.appendChild(pd);
+                    } else {
+                        tools.appendChild(smallBtn("Eliminar", "btn-danger", function () {
+                            if (confirm("¿Eliminar el botón “" + (b.label || "sin nombre") + "”?")) {
+                                configData.buttons.splice(idx, 1);
+                                markDirty();
+                                renderButtons();
+                            }
+                        }));
+                    }
                     top.appendChild(idxEl);
                     top.appendChild(tools);
                     card.appendChild(top);
@@ -548,6 +611,53 @@
                     itools.appendChild(fileInp);
                     fIcon.appendChild(itools);
                     card.appendChild(fIcon);
+
+                    // --- detectar si está abierto + color al encenderse ---
+                    var isSys = act.type === "system";
+                    if (!b.builtin && kind !== "open_mixer" && kind !== "open_spotify" && !isSys) {
+                        var detInp = textInput(b.detect || "", function (v) { b.detect = v.trim(); }, "ej: msedge.exe");
+                        var fDet = field("Detectar si está abierto (nombre del .exe)", detInp);
+                        var hint = document.createElement("div");
+                        hint.className = "hint";
+                        hint.textContent = "Cuando ese programa esté abierto en la PC, el botón se ilumina con su color. Si lo dejás vacío se detecta solo a partir de la ruta.";
+                        fDet.appendChild(hint);
+                        if (kind === "launch" && act.path) {
+                            var tools2 = document.createElement("div");
+                            tools2.className = "icon-tools";
+                            tools2.appendChild(smallBtn("Detectar automáticamente", "", function () {
+                                api("/api/process_name", "POST", { path: act.path }).then(function (r) {
+                                    if (r && r.name) { b.detect = r.name; markDirty(); renderButtons(); setStatus("Se detectará: " + r.name); }
+                                    else setStatus("No pude saber el nombre del proceso; escribilo a mano", true);
+                                }).catch(function (e) { setStatus(e.message, true); });
+                            }));
+                            fDet.appendChild(tools2);
+                        }
+                        card.appendChild(fDet);
+
+                        var fCol = field("Color al estar abierto", document.createElement("span"));
+                        var cr = document.createElement("div");
+                        cr.className = "color-row";
+                        var sw = document.createElement("span");
+                        sw.className = "color-sw";
+                        var colInp = document.createElement("input");
+                        colInp.type = "color";
+                        var manual = /^#[0-9a-fA-F]{6}$/.test(b.accent || "");
+                        colInp.value = manual ? b.accent : "#3eae6b";
+                        sw.style.background = manual ? b.accent : "#e2e8f0";
+                        colInp.oninput = function () { b.accent = colInp.value; sw.style.background = colInp.value; markDirty(); autoLbl.textContent = "Color elegido a mano"; };
+                        var autoLbl = document.createElement("span");
+                        autoLbl.className = "hint";
+                        autoLbl.textContent = manual ? "Color elegido a mano" : (b.icon ? "Automático (color principal del ícono)" : "Automático (verde)");
+                        if (!manual && b.icon) {
+                            editorDominant(b.icon, function (c) { if (c && !b.accent) { sw.style.background = c; colInp.value = c; } });
+                        }
+                        cr.appendChild(sw);
+                        cr.appendChild(colInp);
+                        cr.appendChild(smallBtn("Automático", "", function () { delete b.accent; markDirty(); renderButtons(); }));
+                        cr.appendChild(autoLbl);
+                        fCol.replaceChild(cr, fCol.querySelector("span"));
+                        card.appendChild(fCol);
+                    }
 
                     // --- probar ---
                     if (kind !== "open_mixer" && kind !== "open_spotify") {

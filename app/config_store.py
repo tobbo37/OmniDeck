@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
@@ -42,6 +43,52 @@ DEFAULT_CONFIG = {
 }
 
 
+# Botones predeterminados de OmniDeck: siempre existen (se pueden ocultar con "enabled": false, pero no borrar).
+BUILTIN_SPECS = [
+    {"id": "sys_mic_mute", "label": "Silenciar Micrófono", "cmd": "mic_mute", "color": "#c0392b"},
+    {"id": "sys_deafen", "label": "Ensordecer", "cmd": "mute", "color": "#2980b9"},
+    # "append": si falta, se agrega al final (no corre de lugar los botones que ya tenés)
+    {"id": "sys_free_ram", "label": "Liberar RAM", "cmd": "free_ram", "color": "#e67e22", "append": True},
+    {"id": "sys_eq", "label": "Ecualizador", "cmd": "open_eq", "color": "#8e44ad", "append": True},
+]
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def normalize_buttons(buttons: list) -> list:
+    """Limpia los campos nuevos y garantiza los botones predeterminados. "builtin" lo decide el servidor."""
+    for b in buttons:
+        b.pop("builtin", None)
+        b["enabled"] = b.get("enabled") is not False
+        det = str(b.get("detect") or "").strip()[:120]
+        if det:
+            b["detect"] = det
+        else:
+            b.pop("detect", None)
+        acc = b.get("accent")
+        if not (isinstance(acc, str) and _HEX.match(acc)):
+            b.pop("accent", None)
+    used: set = set()
+    for pos, spec in enumerate(BUILTIN_SPECS):
+        found = next((b for b in buttons if id(b) not in used and b["action"].get("type") == "system"
+                      and b["action"].get("cmd") == spec["cmd"]), None)
+        if found is None:
+            ids = {b["id"] for b in buttons}
+            new_id = spec["id"]
+            while new_id in ids:
+                new_id += "_"
+            found = {"id": new_id, "label": spec["label"], "icon": "", "color": spec["color"],
+                     "action": {"type": "system", "cmd": spec["cmd"]}, "enabled": True}
+            if spec.get("append"):
+                buttons.append(found)
+            else:
+                buttons.insert(min(pos, len(buttons)), found)
+        found["builtin"] = True
+        found.pop("detect", None)
+        found.pop("accent", None)
+        used.add(id(found))
+    return buttons
+
+
 LAYOUT_WIDGETS = {"clock", "weather", "audio", "media", "cpu", "gpu", "ram", "net", "ping", "deck"}
 
 
@@ -66,15 +113,11 @@ def sanitize_layout(node) -> dict | None:
             if wid not in LAYOUT_WIDGETS or wid in seen:
                 return None
             seen.add(wid)
-            out = {"t": "w", "id": wid, "g": g, "h": bool(n.get("h"))}
-            for key in ("px", "cx"):          # tamaño propio en px: px = a lo largo del grupo, cx = a lo ancho
-                v = num(n.get(key), 40, 2000, None)
-                if v is not None:
-                    out[key] = v
-            z = num(n.get("z"), 0.5, 2.0, None)   # escala del contenido de la sección
-            if z is not None:
-                out["z"] = round(z, 2)
-            return out
+            w = {"t": "w", "id": wid, "g": g, "h": bool(n.get("h"))}
+            wpx = num(n.get("px"), 40, 2000, None)
+            if wpx is not None:
+                w["px"] = wpx        # tamaño fijo en píxeles, elegido arrastrando en el modo edición
+            return w
         if n.get("t") == "c":
             kids = n.get("kids")
             if n.get("dir") not in ("row", "col") or not isinstance(kids, list) or len(kids) > 20:
@@ -86,10 +129,9 @@ def sanitize_layout(node) -> dict | None:
                     return None
                 out_kids.append(ck)
             out = {"t": "c", "dir": n["dir"], "g": g, "kids": out_kids}
-            for key in ("px", "cx"):
-                v = num(n.get(key), 40, 2000, None)
-                if v is not None:
-                    out[key] = v
+            px = num(n.get("px"), 40, 2000, None)
+            if px is not None:
+                out["px"] = px
             return out
         return None
 
@@ -113,15 +155,21 @@ class ConfigStore:
 
     def _load(self) -> dict:
         if not CONFIG_PATH.exists():
-            self._write(DEFAULT_CONFIG)
-            return json.loads(json.dumps(DEFAULT_CONFIG))
+            data = self.validate(json.loads(json.dumps(DEFAULT_CONFIG)))
+            self._write(data)
+            return data
         try:
-            return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            try:
+                return self.validate(raw)       # agrega los botones predeterminados que falten
+            except ValueError:
+                return raw
         except Exception:
             log.exception("config.json inválido; se conserva copia .bad y se usan valores por defecto")
             os.replace(CONFIG_PATH, CONFIG_PATH.with_suffix(".bad"))
-            self._write(DEFAULT_CONFIG)
-            return json.loads(json.dumps(DEFAULT_CONFIG))
+            data = self.validate(json.loads(json.dumps(DEFAULT_CONFIG)))
+            self._write(data)
+            return data
 
     @staticmethod
     def _write(data: dict) -> None:
@@ -140,6 +188,7 @@ class ConfigStore:
             if b["id"] in ids:
                 raise ValueError(f"ID de botón duplicado: {b['id']}")
             ids.add(b["id"])
+        normalize_buttons(data["buttons"])
         if "layout" in data:
             lay = sanitize_layout(data["layout"])
             if lay is None:

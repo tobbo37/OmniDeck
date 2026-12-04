@@ -4,6 +4,7 @@ import faulthandler
 import logging
 import os
 import subprocess
+import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Request, Response, UploadFile, WebSo
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import actions, audio, comexec, media, telemetry, weather  # noqa: F401  (comexec arranca el proceso de audio aparte)
+from . import actions, audio, comexec, eqtools, media, memtools, procwatch, spectrum, telemetry, weather  # noqa: F401  (comexec arranca el proceso de audio aparte)
 from .config_store import BASE, ICONS_DIR, SCRIPTS_DIR, sanitize_layout, store
 from .hub import hub
 
@@ -83,6 +84,43 @@ async def audio_loop():
         await asyncio.sleep(1.5)
 
 
+async def running_loop():
+    """Avisa a los celulares qué botones tienen su programa abierto (el botón se ilumina)."""
+    last = None
+    tick = 0
+    while True:
+        try:
+            if _idle("running"):
+                await asyncio.sleep(2.0)
+                continue
+            ids = await asyncio.to_thread(procwatch.running_ids, store.data.get("buttons", []))
+            tick += 1
+            # Se reenvía cada ~10 s aunque no cambie: un celular que se reconecta o recarga la página
+            # queda al día sin esperar a que algún programa se abra o se cierre.
+            if ids != last or tick % 5 == 0:
+                await hub.broadcast("running", {"on": ids})
+                last = ids
+        except Exception:
+            log.exception("Error en running_loop")
+        await asyncio.sleep(2.0)
+
+
+async def spectrum_loop():
+    """Manda el espectro de audio a los celulares que tienen el mixer abierto (~20 cuadros por segundo)."""
+    while True:
+        try:
+            if not hub.clients or not spectrum.active():
+                await asyncio.sleep(0.4)
+                continue
+            data = spectrum.read()
+            await hub.broadcast("spectrum", data, cache=False)
+            await asyncio.sleep(0.05 if data["live"] else 1.0)
+            continue
+        except Exception:
+            log.exception("Error en spectrum_loop")
+        await asyncio.sleep(1.0)
+
+
 async def weather_loop():
     while True:
         w = store.data["settings"].get("weather", {})
@@ -105,6 +143,8 @@ async def lifespan(app: FastAPI):
         telemetry.probe_loop(lambda: store.data.get("settings", {}), lambda: bool(hub.clients)),
         media_loop(),
         audio_loop(),
+        running_loop(),
+        spectrum_loop(),
         weather_loop(),
         store.watch(on_config_changed),
     )]
@@ -217,6 +257,14 @@ async def icon_from_exe(request: Request):
     return {"path": f"/icons/{name}"}
 
 
+@app.post("/api/process_name")
+async def process_name(request: Request):
+    """Editor: nombre del proceso (.exe) de una ruta o acceso directo, para detectar si está abierto."""
+    body = await request.json()
+    name = await asyncio.to_thread(procwatch.process_for_path, str((body or {}).get("path", "")))
+    return {"name": name}
+
+
 @app.get("/api/scripts")
 async def list_scripts():
     return sorted(p.name for p in SCRIPTS_DIR.iterdir()
@@ -258,6 +306,11 @@ async def build_mixer() -> dict:
 @app.get("/api/mixer")
 async def get_mixer():
     return await build_mixer()
+
+
+@app.get("/api/eq")
+async def get_eq():
+    return eqtools.status()
 
 
 @app.get("/api/media")
@@ -335,6 +388,27 @@ async def get_cover(src: str = "", app: str = ""):
 
 # ---------------- WebSocket ----------------
 
+_last_editor_open = 0.0
+
+
+async def open_editor_on_pc(port: int) -> None:
+    """Botón "Agregar Botón" del celular: abre el editor en el navegador de la PC (como mucho una vez cada 2 s)."""
+    global _last_editor_open
+    now = time.monotonic()
+    if now - _last_editor_open < 2.0:
+        return
+    _last_editor_open = now
+    url = f"http://127.0.0.1:{port}/editor"
+    try:
+        if os.name == "nt":
+            await asyncio.to_thread(os.startfile, url)       # navegador predeterminado de Windows
+        else:
+            import webbrowser
+            await asyncio.to_thread(webbrowser.open, url)
+    except Exception:
+        log.exception("No se pudo abrir el editor en la PC")
+
+
 _pending: dict = {}
 _runners: dict = {}
 
@@ -386,8 +460,22 @@ async def _push_media():
     await hub.broadcast("spotify", await media.get_spotify_state())
 
 
+async def _apply_eq(data: dict):
+    res = await asyncio.to_thread(eqtools.apply, data)
+    await hub.broadcast("eq", res)
+
+
 async def handle_message(msg: dict):
     t = msg.get("type")
+    if t == "spectrum_on":
+        spectrum.ping()
+        return
+    if t == "get_eq":
+        await hub.broadcast("eq", eqtools.status())
+        return
+    if t == "eq_set":
+        _coalesce("eq", {"enabled": msg.get("enabled"), "preset": msg.get("preset"), "gains": msg.get("gains")}, _apply_eq)
+        return
     if t == "volume":
         flow = msg.get("flow", "output")
         _coalesce(f"vol:{flow}", msg.get("value", 0), lambda v: audio.set_volume(flow, v), _push_audio)
@@ -488,6 +576,10 @@ async def ws_endpoint(ws: WebSocket):
             msg = await ws.receive_json()
             if msg.get("type") == "ping":
                 await hub.send(ws, "pong", {})
+                continue
+            if msg.get("type") == "open_editor":
+                port = (ws.scope.get("server") or (None, 8000))[1] or 8000
+                await open_editor_on_pc(int(port))
                 continue
             try:
                 await handle_message(msg)

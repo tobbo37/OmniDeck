@@ -1,21 +1,48 @@
-# Al publicar una etiqueta (git tag v1.0.0 && git push --tags) crea StreamDeck.zip en "Releases".
 name: Release
+
 on:
   push:
-    tags: ["v*"]
+    tags:
+      - 'v*'
+
 permissions:
   contents: write
+
 jobs:
-  zip:
+  release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Verificar que VERSION coincide con la etiqueta
+        shell: pwsh
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "VERSION ($v) no coincide con la etiqueta $env:GITHUB_REF_NAME" }
+
+      - name: Verificar que estan los archivos imprescindibles
+        shell: pwsh
+        run: |
+          $req = 'app', 'static', 'requirements.txt', 'VERSION', 'app.ico',
+                 'instalar.bat', 'instalar.ps1', 'iniciar.bat', 'iniciar-oculto.vbs', 'detener.bat',
+                 'bandeja.bat', 'bandeja.ps1', 'lanzador.ps1', 'lanzador.vbs', 'editor.pyw',
+                 'fuente.ps1', 'fuente.bat'
+          $falta = $req | Where-Object { -not (Test-Path $_) }
+          if ($falta) { throw "Faltan en el repositorio: $($falta -join ', ')" }
+
       - name: Armar zip
         shell: pwsh
         run: |
           New-Item -ItemType Directory StreamDeck | Out-Null
-          Copy-Item -Recurse app, static, scripts, requirements.txt, instalar.bat, instalar.ps1, iniciar.bat, iniciar-oculto.vbs, bandeja.bat, bandeja.ps1, detener.bat, README.md StreamDeck -ErrorAction SilentlyContinue
+          $items = 'app', 'static', 'scripts', 'requirements.txt', 'VERSION', 'app.ico',
+                   'instalar.bat', 'instalar.ps1', 'iniciar.bat', 'iniciar-oculto.vbs', 'detener.bat',
+                   'bandeja.bat', 'bandeja.ps1', 'lanzador.ps1', 'lanzador.vbs', 'editor.pyw',
+                   'fuente.ps1', 'fuente.bat', 'README.md', 'LEEME.txt'
+          foreach ($i in $items) {
+            if (Test-Path $i) { Copy-Item $i StreamDeck -Recurse }
+          }
           Compress-Archive -Path StreamDeck -DestinationPath StreamDeck.zip
+
       - uses: softprops/action-gh-release@v2
         with:
           files: StreamDeck.zip

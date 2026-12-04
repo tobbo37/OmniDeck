@@ -69,10 +69,65 @@ try {
 '@ | Set-Content -Path $cfg -Encoding UTF8
     }
 
+    # 3b) Equalizer APO (ecualizador del sistema; lo usa el ecualizador del dashboard)
+    Step "Equalizer APO (ecualizador)"
+    $user = "$env:USERDOMAIN\$env:USERNAME"
+    $apoCfg = Join-Path $env:ProgramFiles 'EqualizerAPO\config'
+    $apoNuevo = $false
+    if (-not (Test-Path $apoCfg)) {
+        $apoExe = Join-Path $env:TEMP 'EqualizerAPO-x64-1.4.2.exe'
+        $got = $false
+        try {
+            Invoke-WebRequest 'https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-x64-1.4.2.exe/download' -OutFile $apoExe -UseBasicParsing -UserAgent 'Wget/1.21'
+            $head = [System.IO.File]::ReadAllBytes($apoExe)[0..1]
+            $got = ((Get-Item $apoExe).Length -gt 1MB) -and ($head[0] -eq 0x4D) -and ($head[1] -eq 0x5A)   # que sea un .exe de verdad
+        } catch { }
+        if ($got) {
+            Write-Host "Se abre el instalador de Equalizer APO: al final, en la lista de dispositivos, tilda tu salida de audio." -ForegroundColor Yellow
+            Start-Process $apoExe -Wait
+        } else {
+            Write-Host "No pude descargarlo solo. Se abre la pagina oficial: instala la version x64 a mano." -ForegroundColor Yellow
+            Start-Process 'https://sourceforge.net/projects/equalizerapo/'
+            Read-Host "Cuando termines de instalarlo, apreta Enter"
+        }
+        $apoNuevo = $true
+    }
+    if (Test-Path $apoCfg) {
+        # El servidor corre sin administrador: le damos permiso de escritura solo sobre esa carpeta
+        icacls $apoCfg /grant "${user}:(OI)(CI)M" /T | Out-Null
+    } else {
+        Write-Host "Equalizer APO no quedo instalado: el ecualizador del dashboard no va a funcionar." -ForegroundColor Yellow
+    }
+
     # 4) Firewall (para que el celular pueda entrar)
     Step "Abriendo el puerto 8000 en redes privadas"
     Remove-NetFirewallRule -DisplayName 'StreamDeck 8000' -ErrorAction SilentlyContinue
     New-NetFirewallRule -DisplayName 'StreamDeck 8000' -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private, Domain | Out-Null
+
+    # 4b) Accesos directos del editor (escritorio y menu Inicio)
+    Step "Creando accesos directos (StreamDeck y editor)"
+    $ws = New-Object -ComObject WScript.Shell
+    foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
+        $lnk = $ws.CreateShortcut((Join-Path $dir 'StreamDeck Editor.lnk'))
+        $lnk.TargetPath = Join-Path $root '.venv\Scripts\pythonw.exe'
+        $lnk.Arguments = '"' + (Join-Path $root 'editor.pyw') + '"'
+        $lnk.WorkingDirectory = $root
+        $lnk.IconLocation = (Join-Path $root 'app.ico')
+        $lnk.Description = 'Editor de botones de StreamDeck'
+        $lnk.Save()
+
+        $main = $ws.CreateShortcut((Join-Path $dir 'StreamDeck.lnk'))
+        $main.TargetPath = Join-Path $env:SystemRoot 'System32\wscript.exe'
+        $main.Arguments = '"' + (Join-Path $root 'lanzador.vbs') + '"'
+        $main.WorkingDirectory = $root
+        $main.IconLocation = (Join-Path $root 'app.ico')
+        $main.Description = 'Iniciar StreamDeck (busca actualizaciones y arranca todo)'
+        $main.Save()
+    }
+
+    # 4c) Fuente del dashboard (Sometype Mono)
+    Step "Descargando la fuente del dashboard"
+    & (Join-Path $root 'fuente.ps1')
 
     # 5) Inicio automatico al iniciar sesion en Windows
     Step "Configurando el inicio automatico"
@@ -103,9 +158,11 @@ try {
     if ($ok) { Write-Host "LISTO. El servidor esta funcionando." -ForegroundColor Green }
     else { Write-Host "Instalado, pero el servidor no respondio aun. Ejecuta iniciar.bat para ver el error, o mira logs\servidor.log." -ForegroundColor Yellow }
     Write-Host "  En el celular abri:        http://${ip}:8000"
-    Write-Host "  Editor (solo en esta PC):  http://localhost:8000/editor"
+    Write-Host "  Editor (solo en esta PC):  acceso directo StreamDeck Editor en el escritorio"
     Write-Host "Todo arrancara solo y con un icono SD junto al reloj cada vez que inicies sesion en Windows."
     Write-Host "Para cerrarlo: clic derecho en el icono SD > Salir   |   Registro: logs\servidor.log"
+    Write-Host "  Acceso directo StreamDeck en el escritorio: busca actualizaciones y arranca todo."
+    if ($apoNuevo) { Write-Host "IMPORTANTE: reinicia Windows para que Equalizer APO empiece a filtrar el audio." -ForegroundColor Yellow }
 }
 catch {
     Write-Host ""

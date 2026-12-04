@@ -66,6 +66,9 @@ $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $mDash = $menu.Items.Add("Abrir dashboard")
 $mEdit = $menu.Items.Add("Abrir editor de botones")
 $mLog = $menu.Items.Add("Ver registro")
+$mUpd = $menu.Items.Add("Hay una version nueva")
+$mUpd.Visible = $false
+$mCheck = $menu.Items.Add("Buscar actualizaciones")
 $menu.Items.Add("-") | Out-Null
 $mRestart = $menu.Items.Add("Reiniciar servidor")
 $mExit = $menu.Items.Add("Salir (detiene el servidor)")
@@ -87,6 +90,51 @@ $mExit.Add_Click({
     Stop-Server
     [System.Windows.Forms.Application]::Exit()
 })
+
+# --- Aviso de version nueva: le pregunta al servidor, que es quien mira GitHub ---
+$script:updUrl = $null
+$script:updNotified = $null
+$script:balloonUpd = $false
+
+function Start-Launcher { Start-Process wscript.exe -ArgumentList ('"' + (Join-Path $root 'lanzador.vbs') + '"') }
+
+function Get-UpdateInfo($force) {
+    $u = 'http://127.0.0.1:8000/api/update'
+    if ($force) { $u += '?refresh=1' }
+    try { return Invoke-RestMethod $u -TimeoutSec 15 } catch { return $null }
+}
+
+function Show-Update($r, $manual) {
+    if ($r -and $r.available) {
+        $script:updUrl = $r.url
+        $mUpd.Text = "Hay una version nueva: $($r.latest)"
+        $mUpd.Visible = $true
+        if ($script:updNotified -ne $r.latest -or $manual) {
+            $script:updNotified = $r.latest
+            $script:balloonUpd = $true
+            $ni.ShowBalloonTip(6000, 'StreamDeck', "Hay una version nueva: $($r.latest). Clic aqui para actualizar.", [System.Windows.Forms.ToolTipIcon]::Info)
+        }
+    }
+    elseif ($manual) {
+        $script:balloonUpd = $false
+        if ($r) { $msg = 'Ya tenes la ultima version' } else { $msg = 'No se pudo buscar ahora (sin internet?)' }
+        $ni.ShowBalloonTip(3000, 'StreamDeck', $msg, [System.Windows.Forms.ToolTipIcon]::Info)
+    }
+}
+
+$mUpd.Add_Click({ if ($script:updUrl) { Start-Launcher } })
+$mCheck.Add_Click({ Show-Update (Get-UpdateInfo $true) $true })
+$ni.Add_BalloonTipClicked({ if ($script:balloonUpd -and $script:updUrl) { Start-Launcher } })
+$ni.Add_BalloonTipClosed({ $script:balloonUpd = $false })
+
+$tFirst = New-Object System.Windows.Forms.Timer
+$tFirst.Interval = 45000
+$tFirst.Add_Tick({ $tFirst.Stop(); Show-Update (Get-UpdateInfo $false) $false })
+$tFirst.Start()
+$tLoop = New-Object System.Windows.Forms.Timer
+$tLoop.Interval = 30 * 60 * 1000
+$tLoop.Add_Tick({ Show-Update (Get-UpdateInfo $false) $false })
+$tLoop.Start()
 
 $ni.ShowBalloonTip(3000, 'StreamDeck', "Servidor activo. En el celular: $url", [System.Windows.Forms.ToolTipIcon]::Info)
 [System.Windows.Forms.Application]::Run()

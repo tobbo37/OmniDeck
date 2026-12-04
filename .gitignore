@@ -8,6 +8,7 @@ __pycache__/
 config.json
 config.bad
 config.tmp
+eq.json
 static/icons/*
 !static/icons/.gitkeep
 
@@ -25,6 +26,7 @@ build/
 
 LibreHardwareMonitor/
 logs/
+.backup/
 
 platform-tools/
 adb/backup_*/
