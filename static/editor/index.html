@@ -3,192 +3,462 @@
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Editor · StreamDeck</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#E7EEF3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141C25" media="(prefers-color-scheme: dark)" />
+    <title>Editor · OmniDeck</title>
     <style>
         * { box-sizing: border-box; }
 
-        body {
-            margin: 0; background: #eef2f7; color: #0f172a;
-            font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+        /* ===== Tema: sigue solo el modo claro / oscuro del dispositivo (misma paleta que el deck) ===== */
+        :root {
+            color-scheme: light dark;
+            --bg: #DBE6EB;          /* fondo de la ventana */
+            --side: #E7EEF3;        /* barra de título, menú y barra de estado */
+            --panel: #FFFFFF;       /* tarjetas y paneles */
+            --soft: #EEF3F6;        /* campos de texto */
+            --hover: #E3EBF0;
+            --ink: #2F3E52;
+            --ink2: #66788D;
+            --line: #D3DCE3;
+            --ok: #3EAE6B;  --okbg: rgba(62, 174, 107, 0.15);
+            --blue: #2F80E8; --bluebg: rgba(47, 128, 232, 0.14);
+            --red: #D64B4B;  --redbg: rgba(214, 75, 75, 0.13); --redline: rgba(214, 75, 75, 0.45);
+            --warn: #CD9441; --warnbg: rgba(205, 148, 65, 0.18);
+            --onaccent: #FFFFFF;
+            --shadow: 0 1px 3px rgba(47, 62, 82, 0.18);
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0F161E; --side: #141C25; --panel: #19232E; --soft: #212D3B; --hover: #2B3B4E;
+                --ink: #E7EDF3; --ink2: #93A4B7; --line: #2B3948;
+                --ok: #46C27C; --okbg: rgba(70, 194, 124, 0.17);
+                --blue: #3D8EF0; --bluebg: rgba(61, 142, 240, 0.18);
+                --red: #E5605F; --redbg: rgba(229, 96, 95, 0.18); --redline: rgba(229, 96, 95, 0.5);
+                --warn: #D9A24F; --warnbg: rgba(217, 162, 79, 0.18);
+                --onaccent: #0B1F14;
+                --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+            }
         }
 
-        header {
-            position: sticky; top: 0; z-index: 10;
-            background: #ffffff; border-bottom: 1px solid #cbd5e1; padding: 12px 20px;
-            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        /* ===== Ventana de programa: nada se desplaza salvo los paneles de adentro ===== */
+        html, body {
+            margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+            background: var(--bg); color: var(--ink);
+            font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-size: 13px;
+            -webkit-user-select: none; user-select: none; cursor: default;
+            -webkit-tap-highlight-color: transparent;
         }
+        input, textarea, select { -webkit-user-select: text; user-select: text; cursor: text; font-family: inherit; }
+        select, button, label, input[type=checkbox], input[type=color] { cursor: pointer; }
+        .hidden { display: none !important; }
 
-        header h1 { margin: 0; font-size: 17px; font-weight: 800; }
-        .head-actions { display: flex; align-items: center; gap: 8px; }
-        .status-msg { font-size: 12px; font-weight: 700; color: #059669; min-height: 18px; }
-        .status-msg.err { color: #dc2626; }
+        .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+        /* --- barra de título --- */
+        .titlebar {
+            flex: 0 0 auto; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px 0 14px;
+            background: var(--side); border-bottom: 1px solid var(--line);
+            padding-top: env(safe-area-inset-top, 0px); box-sizing: content-box;
+        }
+        .app-logo { width: 26px; height: 26px; border-radius: 7px; background: var(--ok); color: var(--onaccent); display: grid; place-items: center; flex-shrink: 0; }
+        .app-logo svg { width: 16px; height: 16px; fill: currentColor; }
+        .app-title { font-size: 14px; font-weight: 800; white-space: nowrap; }
+        .app-title small { font-weight: 600; color: var(--ink2); margin-left: 6px; }
+        .grow { flex: 1; }
 
         .btn {
-            border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; border-radius: 8px;
-            padding: 7px 13px; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none;
-            display: inline-flex; align-items: center; gap: 6px;
+            border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px;
+            padding: 0 13px; height: 32px; font-size: 12.5px; font-weight: 700; text-decoration: none;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+            box-shadow: var(--shadow); transition: background 0.12s, transform 0.08s;
         }
-        .btn:hover { background: #e2e8f0; }
+        .btn:hover { background: var(--hover); }
+        .btn:active { transform: scale(0.97); }
         .btn:disabled { opacity: 0.5; cursor: default; }
-        .btn-primary { background: #10b981; border-color: #059669; color: #ffffff; }
-        .btn-primary:hover { background: #059669; }
-        .btn-danger { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
-        .btn-danger:hover { background: #fecaca; }
-        .btn-small { padding: 4px 9px; }
+        .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+        .btn-primary { background: var(--ok); border-color: var(--ok); color: var(--onaccent); }
+        .btn-primary:hover { background: var(--ok); filter: brightness(1.08); }
+        .btn-danger { background: var(--redbg); border-color: var(--redline); color: var(--red); box-shadow: none; }
+        .btn-danger:hover { background: var(--redbg); filter: brightness(1.1); }
+        .btn-small { height: 28px; padding: 0 10px; font-size: 12px; box-shadow: none; }
+        .btn-icon { width: 28px; padding: 0; }
+        .btn:focus-visible, .nav-item:focus-visible, .li:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 
-        .layout {
-            max-width: 1280px; margin: 18px auto; padding: 0 18px 40px;
-            display: grid; grid-template-columns: 330px 1fr; gap: 16px; align-items: start;
-        }
-        @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+        .save-dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+        .dirty .save-dot { display: block; }
 
-        .card {
-            background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px;
-            padding: 14px 16px; margin-bottom: 14px;
-        }
-        .card h2 {
-            margin: 0 0 12px; font-size: 12px; font-weight: 800; text-transform: uppercase;
-            letter-spacing: 0.06em; color: #475569;
-        }
-        .card p { margin: 0 0 10px; font-size: 12px; color: #475569; line-height: 1.45; }
+        /* --- cuerpo: menú + contenido --- */
+        .body { flex: 1; min-height: 0; display: flex; }
 
-        .field { margin-bottom: 10px; }
-        .field label { display: block; font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 4px; }
-        .field input, .field select, .field textarea {
-            width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 9px;
-            font-size: 12px; color: #0f172a; background: #f8fafc; font-family: inherit;
+        .sidebar {
+            flex: 0 0 188px; background: var(--side); border-right: 1px solid var(--line);
+            padding: 10px 8px; display: flex; flex-direction: column; gap: 3px; overflow-y: auto;
         }
-        .field input, .field select { height: 34px; }
-        .field textarea { padding: 8px 9px; min-height: 92px; font-family: Consolas, monospace; resize: vertical; }
-        .field input.bad { border-color: #ef4444; background: #fef2f2; }
-        .field .hint { font-size: 10.5px; color: #64748b; margin-top: 3px; }
+        .nav-item {
+            display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; color: var(--ink2);
+            height: 38px; padding: 0 10px; border-radius: 9px; font-size: 13px; font-weight: 700; text-align: left;
+        }
+        .nav-item svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+        .nav-item:hover { background: var(--hover); color: var(--ink); }
+        .nav-item.active { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+        .nav-item.active svg { color: var(--ok); }
+        .nav-item .count { margin-left: auto; font-size: 11px; font-weight: 800; background: var(--soft); color: var(--ink2); border-radius: 999px; padding: 1px 8px; }
+        .nav-sep { flex: 1; }
+        .nav-note { font-size: 11px; color: var(--ink2); line-height: 1.4; padding: 8px 10px; }
 
-        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .content { flex: 1; min-width: 0; min-height: 0; position: relative; }
+        .page { position: absolute; inset: 0; display: none; }
+        .page.active { display: block; }
+        .page.pane { overflow-y: auto; padding: 18px 22px 28px; }
+        .page-inner { max-width: 760px; margin: 0 auto; }
+        .page-head h1 { margin: 0 0 4px; font-size: 20px; font-weight: 800; }
+        .page-head p { margin: 0 0 16px; color: var(--ink2); font-size: 13px; line-height: 1.45; }
+
+        /* --- tarjetas y campos --- */
+        .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+        .card h2 { margin: 0 0 4px; font-size: 14px; font-weight: 800; }
+        .card .sub { margin: 0 0 12px; font-size: 12px; color: var(--ink2); line-height: 1.45; }
+
+        .field { margin-bottom: 11px; }
+        .field:last-child { margin-bottom: 0; }
+        .field > label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+        .field input[type=text], .field input[type=number], .field select, .field textarea, .icon-row select {
+            width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; font-size: 13px;
+            color: var(--ink); background: var(--soft); outline: none; transition: border-color 0.12s, box-shadow 0.12s;
+        }
+        .field input[type=text], .field input[type=number], .field select, .icon-row select { height: 36px; }
+        .field textarea { padding: 9px 10px; min-height: 110px; font-family: Consolas, ui-monospace, monospace; resize: vertical; }
+        .field input:focus, .field select:focus, .field textarea:focus, .icon-row select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--bluebg); }
+        .field input.bad, .field textarea.bad { border-color: var(--red); background: var(--redbg); }
+        .field .hint, .hint { font-size: 11.5px; color: var(--ink2); margin-top: 4px; line-height: 1.4; }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .row-path { display: flex; gap: 6px; }
         .row-path input { flex: 1; min-width: 0; }
 
-        .buttons-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
-        .buttons-head h2 { margin: 0; }
+        /* --- Botones: lista a la izquierda, detalle a la derecha --- */
+        .md { display: grid; grid-template-columns: minmax(360px, 46%) minmax(0, 1fr); height: 100%; }
+        .md-list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+        .md-list-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px; }
+        .md-list-head h1 { margin: 0; font-size: 15px; font-weight: 800; flex: 1; }
+        .md-list-help { padding: 0 14px 8px; font-size: 11.5px; color: var(--ink2); line-height: 1.4; }
+        .list-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 14px; display: flex; flex-direction: column; gap: 4px; }
 
-        .buttons-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
-
-        .btn-card {
-            background: #f8fafc; border: 1px solid #cbd5e1; border-top: 3px solid #2563eb;
-            border-radius: 11px; padding: 11px; display: flex; flex-direction: column; gap: 6px;
+        .li {
+            display: flex; align-items: center; gap: 10px; width: 100%; border: 1px solid transparent; background: transparent; color: var(--ink);
+            border-radius: 10px; padding: 7px 8px; text-align: left; font-size: 13px;
         }
-        .btn-card.t-open_spotify { border-top-color: #10b981; background: #f0fdf4; }
-        .btn-card.t-open_mixer { border-top-color: #2563eb; background: #eff6ff; }
+        .li:hover { background: var(--hover); }
+        .li.active { background: var(--panel); border-color: var(--line); box-shadow: var(--shadow); }
+        .li.off .li-name, .li.off .li-sub { opacity: 0.5; }
+        .li-ico { width: 38px; height: 38px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); display: grid; place-items: center; flex-shrink: 0; overflow: hidden; font-weight: 800; color: var(--ink2); }
+        .li-ico img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+        .li-txt { flex: 1; min-width: 0; }
+        .li-name { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .li-sub { font-size: 11.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .li-tag { font-size: 10px; font-weight: 800; border-radius: 999px; padding: 2px 8px; flex-shrink: 0; }
+        .tag-warn { background: var(--warnbg); color: var(--warn); }
+        .tag-off { background: var(--soft); color: var(--ink2); }
+        .li-num { font-size: 11px; font-weight: 800; color: var(--ink2); width: 18px; text-align: right; flex-shrink: 0; }
 
-        .btn-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .btn-index { font-size: 11px; font-weight: 800; color: #64748b; }
-        .top-tools { display: flex; gap: 4px; align-items: center; }
-        .pill-def { font-size: 10px; font-weight: 800; color: #1d4ed8; background: #dbeafe; border-radius: 999px; padding: 3px 9px; }
-        .vis-chk { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #334155; cursor: pointer; margin-right: 4px; }
-        .vis-chk input { width: 15px; height: 15px; }
-        .btn-card.hidden-btn { opacity: 0.6; }
-        .color-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .color-row input[type=color] { width: 44px; height: 34px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; }
-        .color-sw { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #cbd5e1; flex-shrink: 0; }
-
-        .icon-row { display: flex; align-items: center; gap: 8px; }
-        .icon-thumb {
-            width: 40px; height: 40px; border-radius: 9px; object-fit: contain; background: #ffffff;
-            border: 1px solid #cbd5e1; padding: 3px; flex-shrink: 0;
+        /* ===== Botonera: se ve como un panel de botones ===== */
+        .list-scroll { padding: 6px 12px 16px; }
+        .deck-frame {
+            width: 100%; background: #1a1f27; border-radius: 20px; padding: 16px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
         }
+        .deck { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 10px; }
+        .key {
+            position: relative; aspect-ratio: 1; min-width: 0; border-radius: 13px; border: 2px solid transparent;
+            background: #0d1015; color: #E7EDF3; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 5px; padding: 8px 4px 6px; outline: none; touch-action: manipulation;
+            box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.06);
+            transition: transform 0.1s, border-color 0.12s, background 0.12s, opacity 0.12s;
+        }
+        .key[data-idx] { cursor: grab; }
+        .key[data-idx]:hover { background: #161b23; }
+        .key.active { border-color: var(--blue); box-shadow: 0 0 0 3px var(--bluebg), inset 0 -3px 0 rgba(0, 0, 0, 0.5); }
+        .key:focus-visible { border-color: var(--blue); }
+        .key.off { opacity: 0.4; }
+        .key img { width: 50%; height: 50%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+        .key-svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+        .k-ic { display: flex; width: 50%; height: 50%; color: #E7EDF3; pointer-events: none; }
+        .k-ic .key-svg { width: 100%; height: 100%; }
+        .detail-tile .key-svg { width: 60%; height: 60%; }
+        .li-ico .key-svg { width: 60%; height: 60%; }
+        .locked-note { display: flex; gap: 10px; align-items: flex-start; }
+        .locked-note .lock { width: 34px; height: 34px; border-radius: 10px; background: var(--bluebg); color: var(--blue); display: grid; place-items: center; flex-shrink: 0; }
+        .locked-note .lock svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .k-name { font-size: 10.5px; font-weight: 700; max-width: 100%; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+        .k-num { position: absolute; top: 5px; left: 8px; font-size: 9.5px; font-weight: 800; color: #66788D; pointer-events: none; }
+        .k-warn { position: absolute; top: 5px; right: 5px; width: 16px; height: 16px; border-radius: 50%; background: var(--warn); color: #1b1304; font-size: 11px; font-weight: 900; display: grid; place-items: center; pointer-events: none; }
+        .key.drag-src { opacity: 0.22; }
+        .key.drop-target { border-color: var(--ok); background: #12261b; transform: scale(1.06); }
+        .key-add { cursor: pointer; border: 2px dashed #3a4656; background: transparent; color: #93A4B7; font-size: 26px; font-weight: 300; box-shadow: none; }
+        .key-add:hover { border-color: var(--ok); color: var(--ok); background: rgba(62, 174, 107, 0.08); }
+        .key-empty { aspect-ratio: 1; border-radius: 13px; background: rgba(255, 255, 255, 0.03); border: 1px dashed rgba(255, 255, 255, 0.07); }
+        .drag-ghost {
+            position: fixed; z-index: 9999; pointer-events: none; opacity: 0.95; transform: scale(1.1);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55); background: #161b23; border-color: var(--ok);
+        }
+        body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
+        .deck-tip { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 12px; color: var(--ink2); line-height: 1.45; }
+        .deck-tip b { color: var(--ink); }
+        .modal-back { position: fixed; inset: 0; z-index: 10000; background: rgba(8, 12, 18, 0.55); display: grid; place-items: center; padding: 20px; }
+        .modal { width: 100%; max-width: 420px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4); }
+        .modal h2 { margin: 0 0 6px; font-size: 16px; font-weight: 800; }
+        .modal p { margin: 0 0 16px; font-size: 13px; line-height: 1.45; color: var(--ink2); }
+        .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+        .md-detail { min-width: 0; min-height: 0; overflow-y: auto; padding: 16px 20px 28px; }
+        .detail-inner { max-width: 640px; margin: 0 auto; }
+        .back-btn { display: none; margin-bottom: 10px; }
+
+        .detail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+        .detail-tile {
+            width: 54px; height: 54px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow);
+            display: grid; place-items: center; overflow: hidden; flex-shrink: 0; font-size: 20px; font-weight: 800; color: var(--ink2);
+        }
+        .detail-tile img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+        .detail-title { flex: 1; min-width: 140px; }
+        .detail-title h1 { margin: 0; font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .detail-title span { font-size: 12px; color: var(--ink2); }
+        .detail-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+        .pill-def { font-size: 10.5px; font-weight: 800; color: var(--blue); background: var(--bluebg); border-radius: 999px; padding: 4px 10px; }
+
+        /* interruptor "Visible" */
+        .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+        .switch input { position: absolute; opacity: 0; pointer-events: none; }
+        .switch .track { width: 34px; height: 20px; border-radius: 999px; background: var(--hover); border: 1px solid var(--line); position: relative; transition: background 0.15s; flex-shrink: 0; }
+        .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink2); transition: transform 0.15s, background 0.15s; }
+        .switch input:checked + .track { background: var(--okbg); border-color: var(--ok); }
+        .switch input:checked + .track::after { transform: translateX(14px); background: var(--ok); }
+        .switch input:focus-visible + .track { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+        .group { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
+        .group-title { display: flex; align-items: center; gap: 8px; margin: 0 0 3px; font-size: 14px; font-weight: 800; }
+        .group-title .step { width: 20px; height: 20px; border-radius: 50%; background: var(--bluebg); color: var(--blue); font-size: 11px; display: grid; place-items: center; }
+        .group-sub { margin: 0 0 12px; font-size: 12px; color: var(--ink2); line-height: 1.4; }
+
+        .icon-row { display: flex; align-items: center; gap: 10px; }
+        .icon-thumb { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: var(--soft); border: 1px solid var(--line); padding: 4px; flex-shrink: 0; }
         .icon-row select { flex: 1; min-width: 0; }
-        .icon-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+        .icon-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+        .color-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .color-row input[type=color] { width: 46px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); }
+        .color-sw { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); flex-shrink: 0; }
 
-        .btn-card > .hint { font-size: 11px; color: #64748b; line-height: 1.4; }
-        .empty { text-align: center; color: #64748b; font-size: 13px; padding: 24px 0; }
-        .note-ok { color: #059669; font-weight: 700; }
+        .empty { display: grid; place-items: center; text-align: center; color: var(--ink2); padding: 40px 20px; line-height: 1.5; gap: 12px; }
+        .empty b { color: var(--ink); font-size: 15px; }
+
+        /* --- barra de estado --- */
+        .statusbar {
+            flex: 0 0 auto; display: flex; align-items: center; gap: 12px; min-height: 28px; padding: 0 14px;
+            padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: content-box;
+            background: var(--side); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink2);
+        }
+        .status-msg { font-weight: 700; color: var(--ok); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        .status-msg.err { color: var(--red); }
+        .status-state { margin-left: auto; font-weight: 700; white-space: nowrap; }
+        .dirty .status-state { color: var(--warn); }
+        .status-count { white-space: nowrap; }
+
+        /* --- pantallas angostas (celular): el menú pasa abajo y la lista y el detalle se alternan --- */
+        @media (max-width: 760px) {
+            .app-title small, .btn .lbl-long { display: none; }
+            .body { flex-direction: column; }
+            .sidebar { order: 2; flex: 0 0 auto; flex-direction: row; border-right: 0; border-top: 1px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); overflow: visible; }
+            .nav-item { flex: 1; flex-direction: column; justify-content: center; gap: 2px; height: 48px; padding: 0 2px; font-size: 11px; text-align: center; }
+            .nav-item .count, .nav-sep, .nav-note { display: none; }
+            .statusbar { display: none; }
+            .content { order: 1; }
+            .page.pane { padding: 14px 14px 20px; }
+            .md { grid-template-columns: 1fr; }
+            .md-list { border-right: 0; }
+            .md-detail { padding: 12px 14px 24px; }
+            .md .md-detail { display: none; }
+            .md.detail-open .md-list { display: none; }
+            .md.detail-open .md-detail { display: block; }
+            .back-btn { display: inline-flex; }
+            .row-2 { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 
 <body>
-    <header>
-        <h1>Editor · StreamDeck</h1>
-        <div class="head-actions">
+    <div id="app" class="app">
+        <!-- Barra de título -->
+        <header class="titlebar">
+            <div class="app-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></svg></div>
+            <div class="app-title">OmniDeck<small>Editor</small></div>
+            <div class="grow"></div>
+            <a id="openDeck" class="btn" href="/" target="_blank" title="Abrir el deck en el navegador"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg><span class="lbl-long">Abrir Deck</span></a>
+            <button id="saveBtn" type="button" class="btn btn-primary" onclick="saveConfig()" title="Guardar cambios (Ctrl+S)"><span class="save-dot"></span><span>Guardar</span></button>
+        </header>
+
+        <div class="body">
+            <!-- Menú lateral -->
+            <nav class="sidebar" aria-label="Secciones del editor">
+                <button type="button" class="nav-item active" data-page="buttons" onclick="showPage('buttons')">
+                    <svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" /><rect x="13.5" y="13.5" width="7" height="7" rx="2" /></svg>
+                    <span>Botones</span><span id="navCount" class="count">0</span>
+                </button>
+                <button type="button" class="nav-item" data-page="general" onclick="showPage('general')">
+                    <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
+                    <span>Ajustes</span>
+                </button>
+                <button type="button" class="nav-item" data-page="weather" onclick="showPage('weather')">
+                    <svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 9.5a4.25 4.25 0 0 1 0 8.5z" /></svg>
+                    <span>Clima</span>
+                </button>
+                <button type="button" class="nav-item" data-page="phone" onclick="showPage('phone')">
+                    <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5" /><path d="M11 18h2" /></svg>
+                    <span>Celular</span>
+                </button>
+                <div class="nav-sep"></div>
+                <div class="nav-note">Los cambios se aplican en el deck al tocar <b>Guardar</b>.</div>
+            </nav>
+
+            <main class="content">
+                <!-- BOTONES: lista + detalle -->
+                <section id="page-buttons" class="page active">
+                    <div id="md" class="md">
+                        <div class="md-list">
+                            <div class="md-list-head">
+                                <h1>Botones del deck</h1>
+                                <button type="button" class="btn btn-primary btn-small" onclick="addButton()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Agregar</button>
+                            </div>
+                            <div class="md-list-help">Así se ve tu deck. Tocá una tecla para editarla.</div>
+                            <div class="list-scroll">
+                                <div class="deck-frame"><div id="buttonsList" class="deck"></div></div>
+                                <div class="deck-tip"><span>↔</span><span><b>Para cambiar el orden:</b> arrastrá una tecla y soltala sobre otra. En pantalla táctil, <b>mantenela apretada</b> un instante y después arrastrá.</span></div>
+                            </div>
+                        </div>
+                        <div id="buttonDetail" class="md-detail"></div>
+                    </div>
+                </section>
+
+                <!-- AJUSTES -->
+                <section id="page-general" class="page pane">
+                    <div class="page-inner">
+                        <div class="page-head">
+                            <h1>Ajustes generales</h1>
+                            <p>Cómo se ve el deck y de dónde saca los datos de la PC.</p>
+                        </div>
+                        <div class="card">
+                            <h2>Deck</h2>
+                            <p class="sub">Cantidad de botones por fila y qué tan seguido se actualizan los datos.</p>
+                            <div class="row-2">
+                                <div class="field">
+                                    <label for="gridCols">Columnas del deck</label>
+                                    <select id="gridCols">
+                                        <option value="2">2 columnas</option>
+                                        <option value="3">3 columnas</option>
+                                        <option value="4">4 columnas</option>
+                                        <option value="5">5 columnas</option>
+                                        <option value="6">6 columnas</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="telemetryInterval">Actualizar cada (seg)</label>
+                                    <input id="telemetryInterval" type="number" step="0.5" min="0.5" max="30" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <h2>Datos de la PC</h2>
+                            <p class="sub">Temperaturas, uso y ping que se muestran en el deck.</p>
+                            <div class="field">
+                                <label for="lhmUrl">Dirección de LibreHardwareMonitor</label>
+                                <input id="lhmUrl" type="text" placeholder="http://127.0.0.1:8085/data.json" />
+                            </div>
+                            <div class="row-2">
+                                <div class="field">
+                                    <label for="pingHost">Ping a (servidor)</label>
+                                    <input id="pingHost" type="text" placeholder="1.1.1.1" />
+                                </div>
+                                <div class="field">
+                                    <label for="pingPort">Puerto</label>
+                                    <input id="pingPort" type="number" min="1" max="65535" placeholder="443" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <h2>Acceso desde la red</h2>
+                            <p class="sub">Opcional: protege el deck con una clave.</p>
+                            <div class="field">
+                                <label for="lanToken">Token de red</label>
+                                <input id="lanToken" type="text" placeholder="Dejar vacío si no usás token" />
+                                <div class="hint">Si lo completás, el celular debe abrir <b>/?token=TU_TOKEN</b>.</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- CLIMA -->
+                <section id="page-weather" class="page pane">
+                    <div class="page-inner">
+                        <div class="page-head">
+                            <h1>Clima</h1>
+                            <p>Lugar para el que el deck muestra el pronóstico.</p>
+                        </div>
+                        <div class="card">
+                            <div class="field">
+                                <label for="weatherCity">Ciudad</label>
+                                <input id="weatherCity" type="text" placeholder="La Plata" />
+                            </div>
+                            <div class="row-2">
+                                <div class="field">
+                                    <label for="weatherLat">Latitud</label>
+                                    <input id="weatherLat" type="number" step="0.01" />
+                                </div>
+                                <div class="field">
+                                    <label for="weatherLon">Longitud</label>
+                                    <input id="weatherLon" type="number" step="0.01" />
+                                </div>
+                            </div>
+                            <div class="hint">El nombre es solo para mostrar; el clima se calcula con la latitud y la longitud.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- CELULAR -->
+                <section id="page-phone" class="page pane">
+                    <div class="page-inner">
+                        <div class="page-head">
+                            <h1>Pantalla del celular</h1>
+                            <p>El orden y la forma de las secciones se cambian <b>desde el celular</b>: mantené apretada cualquier sección y se activa el modo edición.</p>
+                        </div>
+                        <div class="card">
+                            <h2>Volver al diseño original</h2>
+                            <p class="sub">Si el celular quedó desordenado, podés dejarlo como venía. Se pierde el orden que armaste.</p>
+                            <button type="button" class="btn btn-danger" onclick="resetLayout()">Restablecer diseño del celular</button>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- Barra de estado -->
+        <footer class="statusbar">
             <span id="statusMsg" class="status-msg"></span>
-            <a class="btn" href="/" target="_blank">Abrir Deck</a>
-            <button type="button" class="btn btn-primary" onclick="saveConfig()">Guardar cambios</button>
-        </div>
-    </header>
+            <span id="statusCount" class="status-count"></span>
+            <span id="statusState" class="status-state">✓ Todo guardado</span>
+        </footer>
+    </div>
 
-    <div class="layout">
-        <div>
-            <section class="card">
-                <h2>Ajustes generales</h2>
-                <div class="row-2">
-                    <div class="field">
-                        <label for="gridCols">Columnas del deck</label>
-                        <select id="gridCols">
-                            <option value="2">2 columnas</option>
-                            <option value="3">3 columnas</option>
-                            <option value="4">4 columnas</option>
-                            <option value="5">5 columnas</option>
-                            <option value="6">6 columnas</option>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="telemetryInterval">Actualizar cada (seg)</label>
-                        <input id="telemetryInterval" type="number" step="0.5" min="0.5" max="30" />
-                    </div>
-                </div>
-                <div class="field">
-                    <label for="lhmUrl">URL de LibreHardwareMonitor</label>
-                    <input id="lhmUrl" type="text" placeholder="http://127.0.0.1:8085/data.json" />
-                </div>
-                <div class="row-2">
-                    <div class="field">
-                        <label for="pingHost">Ping a (servidor)</label>
-                        <input id="pingHost" type="text" placeholder="1.1.1.1" />
-                    </div>
-                    <div class="field">
-                        <label for="pingPort">Puerto</label>
-                        <input id="pingPort" type="number" min="1" max="65535" placeholder="443" />
-                    </div>
-                </div>
-                <div class="field">
-                    <label for="lanToken">Token de red (opcional)</label>
-                    <input id="lanToken" type="text" placeholder="Dejar vacío si no usás token" />
-                    <div class="hint">Si lo completás, el celular debe abrir <b>/?token=TU_TOKEN</b>.</div>
-                </div>
-            </section>
-
-            <section class="card">
-                <h2>Clima</h2>
-                <div class="field">
-                    <label for="weatherCity">Ciudad</label>
-                    <input id="weatherCity" type="text" placeholder="La Plata" />
-                </div>
-                <div class="row-2">
-                    <div class="field">
-                        <label for="weatherLat">Latitud</label>
-                        <input id="weatherLat" type="number" step="0.01" />
-                    </div>
-                    <div class="field">
-                        <label for="weatherLon">Longitud</label>
-                        <input id="weatherLon" type="number" step="0.01" />
-                    </div>
-                </div>
-            </section>
-
-            <section class="card">
-                <h2>Pantalla del celular</h2>
-                <p>El orden y la forma de las secciones se cambian <b>desde el celular</b>: mantené apretada
-                    cualquier sección y se activa el modo edición.</p>
-                <button type="button" class="btn btn-danger" onclick="resetLayout()">Restablecer diseño del celular</button>
-            </section>
-        </div>
-
-        <section class="card">
-            <div class="buttons-head">
-                <h2>Botones del Deck</h2>
-                <button type="button" class="btn btn-primary" onclick="addButton()">+ Agregar botón</button>
+    <div id="closeModal" class="modal-back hidden" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+        <div class="modal">
+            <h2 id="cmTitle">¿Guardar los cambios?</h2>
+            <p>Hiciste cambios que todavía no se guardaron. Si cerrás ahora, se pierden.</p>
+            <div class="modal-actions">
+                <button id="cmCancel" type="button" class="btn">Cancelar</button>
+                <button id="cmDiscard" type="button" class="btn btn-danger">Cerrar sin guardar</button>
+                <button id="cmSave" type="button" class="btn btn-primary">Guardar y cerrar</button>
             </div>
-            <div id="buttonsList" class="buttons-list"></div>
-        </section>
+        </div>
     </div>
 
     <script>
@@ -197,6 +467,8 @@
             var availableIcons = [];
             var scripts = [];
             var dirty = false;
+            var selIdx = 0;
+            var statusTimer = 0;
 
             var TYPES = [
                 { v: "launch", t: "Abrir programa o archivo" },
@@ -217,17 +489,121 @@
             ];
             var BLANK_GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
+            // Íconos predeterminados: los mismos que dibuja el deck del celular cuando un botón no tiene imagen propia
+            var KEY_SVG = {
+                mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>',
+                micoff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6M3.5 3.5l17 17"/>',
+                volume: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+                mute: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>',
+                headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+                media: '<path d="M4 5l9 7-9 7z"/><path d="M17 5v14M21 5v14"/>',
+                sliders: '<path d="M6 3v18M12 3v18M18 3v18"/><circle cx="6" cy="9" r="2.6" fill="#fff"/><circle cx="12" cy="15.5" r="2.6" fill="#fff"/><circle cx="18" cy="8" r="2.6" fill="#fff"/>',
+                spotify: '<circle cx="12" cy="12" r="10" fill="#1DB954" stroke="none"/><path d="M6.4 9.3c3.9-1.1 8.2-.8 11.4 1.2M7 12.6c3.2-.9 6.6-.6 9.3 1M7.7 15.7c2.5-.7 5-.4 7.2.8" stroke="#fff" stroke-width="1.9"/>',
+                app: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9.5h18"/>',
+                globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.2 3.2 14.8 0 18M12 3c-3.2 3.2-3.2 14.8 0 18"/>',
+                keyboard: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/>',
+                terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12.5 15H17"/>',
+                text: '<path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/>',
+                bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+                eq: '<path d="M5 20V10M12 20V4M19 20V13"/><circle cx="5" cy="8" r="2.4" fill="#fff"/><circle cx="12" cy="7" r="2.4" fill="#fff"/><circle cx="19" cy="11" r="2.4" fill="#fff"/>',
+                ram: '<rect x="2.5" y="7" width="19" height="9" rx="1.5"/><path d="M6 16v2.5M10 16v2.5M14 16v2.5M18 16v2.5M6.5 10.5h3M11 10.5h3M15.5 10.5h2"/>'
+            };
+
+            function defaultKind(b) {
+                var a = b.action || {}, t = String(a.type || "").toLowerCase(), c = String(a.cmd || "").toLowerCase();
+                if (t === "open_mixer") return "sliders";
+                if (t === "open_spotify") return "spotify";
+                if (t === "system") {
+                    if (c === "mic_mute") return "micoff";
+                    if (c === "mute") return "mute";
+                    if (c.indexOf("volume") === 0) return "volume";
+                    if (c === "cycle_output") return "headphones";
+                    if (c === "cycle_input") return "mic";
+                    if (c === "free_ram") return "ram";
+                    if (c === "open_eq") return "eq";
+                    if (c.indexOf("media") === 0) return "media";
+                    return "bolt";
+                }
+                if (t === "launch") return "app";
+                if (t === "url") return "globe";
+                if (t === "hotkey") return "keyboard";
+                if (t === "script") return "terminal";
+                if (t === "text") return "text";
+                return "bolt";
+            }
+            function svgMarkup(kind) {
+                return '<svg class="key-svg" viewBox="0 0 24 24" aria-hidden="true">' + (KEY_SVG[kind] || KEY_SVG.bolt) + "</svg>";
+            }
+            function defaultIconUri(b) {   // para el <img> de la vista previa (colores fijos, sin depender del tema)
+                var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#66788D" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+                    + (KEY_SVG[defaultKind(b)] || KEY_SVG.bolt) + "</svg>";
+                return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+            }
+            // Mixer y Ecualizador: botones fijos, solo se pueden mover u ocultar (el servidor también lo impone)
+            function isLocked(b) {
+                var a = b.action || {};
+                return !!b.builtin && (a.type === "open_mixer" || (a.type === "system" && a.cmd === "open_eq"));
+            }
+
             function $(id) { return document.getElementById(id); }
 
+            // ---------- Estado / cambios sin guardar ----------
             function setStatus(text, isErr) {
                 var el = $("statusMsg");
                 el.textContent = text;
                 el.className = isErr ? "status-msg err" : "status-msg";
+                clearTimeout(statusTimer);
+                if (text) statusTimer = setTimeout(function () { el.textContent = ""; }, isErr ? 9000 : 5000);
             }
-
-            function markDirty() { dirty = true; }
+            // Puente con la ventana nativa (pywebview): ella no puede preguntarle a la página en el momento de cerrar
+            // (se cuelga), así que la página le avisa cada vez que cambia el estado de "sin guardar".
+            function pyCall(name) {      // solo pasa los argumentos que se le dieron (un "undefined" de más rompía la llamada)
+                try {
+                    var a = window.pywebview && window.pywebview.api;
+                    if (a && typeof a[name] === "function") return a[name].apply(a, Array.prototype.slice.call(arguments, 1));
+                } catch (e) { }
+            }
+            window.addEventListener("pywebviewready", function () { pyCall("set_dirty", dirty); });
+            function setDirty(v) {
+                dirty = v;
+                pyCall("set_dirty", !!v);
+                $("app").classList.toggle("dirty", v);
+                $("statusState").textContent = v ? "● Cambios sin guardar" : "✓ Todo guardado";
+            }
+            function markDirty() { if (!dirty) setDirty(true); }
+            window.__isDirty = function () { return dirty; };
+            // La ventana nativa lo llama al apretar la X con cambios sin guardar
+            function hideClose() { $("closeModal").classList.add("hidden"); pyCall("cancel_close"); }
+            window.__askClose = function () {
+                if (!dirty) { pyCall("close_now"); return; }
+                $("closeModal").classList.remove("hidden");
+                $("cmSave").focus();
+            };
+            $("cmCancel").onclick = hideClose;
+            $("cmDiscard").onclick = function () { pyCall("close_now"); };
+            $("cmSave").onclick = function () {
+                var b = $("cmSave");
+                b.disabled = true;
+                Promise.resolve(window.saveConfig()).then(function (ok) {
+                    b.disabled = false;
+                    if (ok) pyCall("close_now"); else hideClose();   // si falta algo, se ve el aviso en el botón que corresponde
+                });
+            };
+            document.addEventListener("keydown", function (e) {
+                if (e.key === "Escape" && !$("closeModal").classList.contains("hidden")) hideClose();
+            });
+            $("openDeck").addEventListener("click", function (e) {
+                // en la ventana nativa abrimos el deck en el navegador del sistema
+                if (window.pywebview && window.pywebview.api && window.pywebview.api.open_external) {
+                    e.preventDefault();
+                    window.pywebview.api.open_external(location.origin + "/");
+                }
+            });
             window.addEventListener("beforeunload", function (e) {
                 if (dirty) { e.preventDefault(); e.returnValue = ""; }
+            });
+            document.addEventListener("keydown", function (e) {
+                if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) { e.preventDefault(); window.saveConfig(); }
             });
 
             function api(url, method, body) {
@@ -242,6 +618,14 @@
             }
 
             function newId() { return "btn_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+
+            // ---------- Secciones del menú ----------
+            window.showPage = function (name) {
+                var pages = document.querySelectorAll(".page");
+                for (var i = 0; i < pages.length; i++) pages[i].classList.toggle("active", pages[i].id === "page-" + name);
+                var items = document.querySelectorAll(".nav-item");
+                for (var j = 0; j < items.length; j++) items[j].classList.toggle("active", items[j].getAttribute("data-page") === name);
+            };
 
             // ----- Argumentos: "-a "ruta con espacios" -b" <-> ["-a", "ruta con espacios", "-b"] -----
             function splitArgs(str) {
@@ -284,6 +668,36 @@
                 return n.replace(/\.[^.]+$/, "");
             }
 
+            // Resumen corto de lo que hace un botón (para la lista)
+            function summaryOf(b) {
+                var a = b.action || {}, k = kindOf(b);
+                if (k === "launch") return a.path ? baseName(a.path) : "Falta elegir el programa";
+                if (k === "hotkey") return a.keys ? "Atajo: " + a.keys : "Falta escribir el atajo";
+                if (k === "url") return a.url && a.url !== "https://" ? a.url.replace(/^https?:\/\//i, "") : "Falta la dirección";
+                if (k === "script") return a.file ? "Script: " + a.file : "Falta elegir el script";
+                if (k === "text") return a.text ? "Escribe: " + a.text : "Falta el texto";
+                if (k === "system") {
+                    if (a.cmd === "open_eq") return "Abre el Ecualizador";
+                    if (a.cmd === "free_ram") return "Libera la RAM";
+                    for (var i = 0; i < SYSTEM_CMDS.length; i++) if (SYSTEM_CMDS[i][0] === a.cmd) return SYSTEM_CMDS[i][1];
+                    return "Comando del sistema";
+                }
+                if (k === "open_spotify") return "Abre Spotify + Mixer";
+                if (k === "open_mixer") return "Abre el Mixer";
+                return "Macro avanzada";
+            }
+
+            // Qué le falta a un botón para funcionar ("" = nada)
+            function missingOf(b) {
+                var a = b.action || {};
+                if (a.type === "launch" && !String(a.path || "").trim()) return "path";
+                if (a.type === "hotkey" && !String(a.keys || "").trim()) return "main";
+                if (a.type === "url" && !/^https?:\/\/.+/i.test(String(a.url || ""))) return "main";
+                if (a.type === "script" && !a.file) return "main";
+                if (a.type === "text" && !a.text) return "main";
+                return "";
+            }
+
             function renderSettings() {
                 var s = configData.settings || {};
                 var w = s.weather || {};
@@ -315,12 +729,13 @@
                 return f;
             }
 
-            function textInput(value, onInput, placeholder) {
+            function textInput(value, onInput, placeholder, role) {
                 var i = document.createElement("input");
                 i.type = "text";
                 i.value = value || "";
                 if (placeholder) i.placeholder = placeholder;
-                i.oninput = function () { i.classList.remove("bad"); onInput(i.value); markDirty(); };
+                if (role) i.setAttribute("data-role", role);
+                i.oninput = function () { i.classList.remove("bad"); onInput(i.value); markDirty(); renderList(); };
                 return i;
             }
 
@@ -332,6 +747,26 @@
                 if (title) b.title = title;
                 b.onclick = onClick;
                 return b;
+            }
+
+            function group(num, title, sub) {
+                var g = document.createElement("div");
+                g.className = "group";
+                var t = document.createElement("div");
+                t.className = "group-title";
+                var st = document.createElement("span");
+                st.className = "step";
+                st.textContent = num;
+                t.appendChild(st);
+                t.appendChild(document.createTextNode(title));
+                g.appendChild(t);
+                if (sub) {
+                    var s = document.createElement("div");
+                    s.className = "group-sub";
+                    s.textContent = sub;
+                    g.appendChild(s);
+                }
+                return g;
             }
 
             // Color que más se ve en un ícono (misma idea que en el celular)
@@ -367,319 +802,546 @@
                 img.src = src;
             }
 
-            function renderButtons() {
-                var container = $("buttonsList");
-                container.innerHTML = "";
+            // ---------- Lista de botones (izquierda) ----------
+            function iconBox(cls, b) {
+                var box = document.createElement("span");
+                box.className = cls;
+                if (b.icon) {
+                    var im = document.createElement("img");
+                    im.src = b.icon; im.alt = "";
+                    box.appendChild(im);
+                } else {
+                    box.innerHTML = svgMarkup(defaultKind(b));
+                }
+                return box;
+            }
+
+            // ---------- Botonera con forma de panel de botones ----------
+            var drag = null, justDragged = false;
+
+            function renderList() {
+                var list = $("buttonsList");
+                var btns = configData.buttons || [];
+                var cols = Number($("gridCols").value) || 4;
+                var rows = Number(configData.settings && configData.settings.grid && configData.settings.grid.rows) || 2;
+                var vis = 0;
+                list.innerHTML = "";
+                list.style.setProperty("--cols", cols);
+
+                btns.forEach(function (b, idx) {
+                    if (b.enabled !== false) vis++;
+                    var k = document.createElement("div");
+                    k.className = "key" + (idx === selIdx ? " active" : "") + (b.enabled === false ? " off" : "");
+                    k.setAttribute("data-idx", idx);
+                    k.setAttribute("role", "button");
+                    k.tabIndex = 0;
+                    k.title = (b.label || "Sin nombre") + " · " + summaryOf(b) + (b.enabled === false ? " (oculto)" : "");
+
+                    var num = document.createElement("span");
+                    num.className = "k-num";
+                    num.textContent = idx + 1;
+                    k.appendChild(num);
+
+                    if (b.icon) {
+                        var im = document.createElement("img");
+                        im.src = b.icon; im.alt = ""; im.draggable = false;
+                        k.appendChild(im);
+                    } else {
+                        var lt = document.createElement("span");
+                        lt.className = "k-ic";
+                        lt.innerHTML = svgMarkup(defaultKind(b));
+                        k.appendChild(lt);
+                    }
+                    var nm = document.createElement("span");
+                    nm.className = "k-name";
+                    nm.textContent = b.label || "Sin nombre";
+                    k.appendChild(nm);
+
+                    if (missingOf(b)) {
+                        var w = document.createElement("span");
+                        w.className = "k-warn";
+                        w.textContent = "!";
+                        w.title = "Falta completar";
+                        k.appendChild(w);
+                    }
+                    k.addEventListener("click", function () { if (!justDragged) selectButton(idx); });
+                    k.addEventListener("keydown", function (e) {
+                        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectButton(idx); }
+                    });
+                    k.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+                    k.addEventListener("dragstart", function (e) { e.preventDefault(); });
+                    k.addEventListener("pointerdown", function (e) { beginPress(e, idx, k); });
+                    list.appendChild(k);
+                });
+
+                // tecla "+" y espacios vacíos hasta completar las filas del deck
+                var total = Math.max(rows * cols, Math.ceil((btns.length + 1) / cols) * cols);
+                var add = document.createElement("div");
+                add.className = "key key-add";
+                add.setAttribute("role", "button");
+                add.tabIndex = 0;
+                add.title = "Agregar un botón";
+                add.textContent = "+";
+                add.onclick = function () { window.addButton(); };
+                add.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); window.addButton(); } };
+                list.appendChild(add);
+                for (var n = btns.length + 1; n < total; n++) {
+                    var em = document.createElement("div");
+                    em.className = "key-empty";
+                    list.appendChild(em);
+                }
+
+                $("navCount").textContent = btns.length;
+                $("statusCount").textContent = btns.length + (btns.length === 1 ? " botón" : " botones") + " · " + vis + (vis === 1 ? " visible" : " visibles");
+            }
+
+            // --- arrastrar para reordenar: mouse al mover, táctil al mantener apretado ---
+            function beginPress(e, idx, el) {
+                if (e.pointerType === "mouse" && e.button !== 0) return;
+                var touch = e.pointerType !== "mouse";
+                var st = { idx: idx, el: el, id: e.pointerId, x: e.clientX, y: e.clientY, active: false, target: -1, ghost: null, timer: 0, touch: touch };
+                drag = st;
+                if (touch) st.timer = setTimeout(function () { if (drag === st) startDrag(st); }, 350);
+            }
+            function startDrag(st) {
+                st.active = true;
+                var r = st.el.getBoundingClientRect();
+                var g = st.el.cloneNode(true);
+                g.classList.remove("active", "drag-src");
+                g.classList.add("drag-ghost");
+                g.style.width = r.width + "px";
+                g.style.height = r.height + "px";
+                g.style.left = (st.x - r.width / 2) + "px";
+                g.style.top = (st.y - r.height / 2) + "px";
+                document.body.appendChild(g);
+                st.ghost = g;
+                st.el.classList.add("drag-src");
+                document.body.classList.add("is-dragging");
+                if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { }
+            }
+            function targetAt(x, y) {
+                var t = document.elementFromPoint(x, y);
+                if (!t || !t.closest) return -1;
+                var k = t.closest(".key[data-idx]");
+                if (k) return Number(k.getAttribute("data-idx"));
+                if (t.closest(".key-add, .key-empty")) return (configData.buttons || []).length - 1; // soltar al final
+                return -1;
+            }
+            function endDrag(commit) {
+                var st = drag;
+                drag = null;
+                if (!st) return;
+                clearTimeout(st.timer);
+                if (!st.active) return;
+                if (st.ghost && st.ghost.parentNode) st.ghost.parentNode.removeChild(st.ghost);
+                document.body.classList.remove("is-dragging");
+                justDragged = true;
+                setTimeout(function () { justDragged = false; }, 60);
+                if (commit && st.target >= 0 && st.target !== st.idx) {
+                    var a = configData.buttons;
+                    var item = a.splice(st.idx, 1)[0];
+                    a.splice(st.target, 0, item);
+                    selIdx = st.target;
+                    markDirty();
+                    setStatus("Botón movido a la posición " + (st.target + 1));
+                    renderButtons();
+                } else {
+                    renderList();
+                }
+            }
+            document.addEventListener("pointermove", function (e) {
+                if (!drag || e.pointerId !== drag.id) return;
+                if (!drag.active) {
+                    var d = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+                    if (drag.touch) { if (d > 10) { clearTimeout(drag.timer); drag = null; } }   // era un scroll
+                    else if (d > 5) startDrag(drag);
+                    if (!drag || !drag.active) return;
+                }
+                var w = drag.ghost.offsetWidth, h = drag.ghost.offsetHeight;
+                drag.ghost.style.left = (e.clientX - w / 2) + "px";
+                drag.ghost.style.top = (e.clientY - h / 2) + "px";
+                var t = targetAt(e.clientX, e.clientY);
+                drag.target = t;
+                var keys = document.querySelectorAll("#buttonsList .key[data-idx]");
+                for (var i = 0; i < keys.length; i++) {
+                    var ki = Number(keys[i].getAttribute("data-idx"));
+                    keys[i].classList.toggle("drop-target", ki === t && ki !== drag.idx);
+                }
+            });
+            document.addEventListener("pointerup", function (e) { if (drag && e.pointerId === drag.id) endDrag(true); });
+            document.addEventListener("pointercancel", function (e) { if (drag && e.pointerId === drag.id) endDrag(false); });
+            document.addEventListener("touchmove", function (e) { if (drag && drag.active) e.preventDefault(); }, { passive: false });
+            document.addEventListener("keydown", function (e) { if (e.key === "Escape" && drag) endDrag(false); });
+
+            function selectButton(idx) {
+                selIdx = idx;
+                renderList();
+                renderDetail();
+                $("md").classList.add("detail-open");
+                $("buttonDetail").scrollTop = 0;
+            }
+
+            // ---------- Detalle del botón elegido (derecha) ----------
+            function renderDetail() {
+                var box = $("buttonDetail");
+                box.innerHTML = "";
                 var btns = configData.buttons || [];
                 if (!btns.length) {
                     var em = document.createElement("div");
                     em.className = "empty";
-                    em.textContent = "No hay botones todavía. Tocá “+ Agregar botón”.";
-                    container.appendChild(em);
+                    var t = document.createElement("div");
+                    t.innerHTML = "<b>Todavía no hay botones</b><br>Un botón puede abrir un programa, un enlace, mandar un atajo y más.";
+                    em.appendChild(t);
+                    var add = document.createElement("button");
+                    add.type = "button";
+                    add.className = "btn btn-primary";
+                    add.textContent = "+ Agregar el primer botón";
+                    add.onclick = window.addButton;
+                    em.appendChild(add);
+                    box.appendChild(em);
+                    return;
+                }
+                if (selIdx < 0 || selIdx >= btns.length) selIdx = 0;
+                var idx = selIdx, b = btns[idx];
+                if (!b.action || typeof b.action !== "object") b.action = defaultAction("launch");
+                var kind = kindOf(b);
+                var act = b.action;
+
+                var inner = document.createElement("div");
+                inner.className = "detail-inner";
+
+                var back = smallBtn("← Volver a la lista", "back-btn", function () { $("md").classList.remove("detail-open"); });
+                inner.appendChild(back);
+
+                // --- cabecera: vista previa + nombre + herramientas ---
+                var head = document.createElement("div");
+                head.className = "detail-head";
+                head.appendChild(iconBox("detail-tile", b));
+                var ttl = document.createElement("div");
+                ttl.className = "detail-title";
+                var h1 = document.createElement("h1");
+                h1.textContent = b.label || "Sin nombre";
+                var sp = document.createElement("span");
+                sp.textContent = "Botón " + (idx + 1) + " de " + btns.length;
+                ttl.appendChild(h1);
+                ttl.appendChild(sp);
+                head.appendChild(ttl);
+
+                var tools = document.createElement("div");
+                tools.className = "detail-tools";
+                var up = smallBtn("←", "btn-icon", function () { moveBtn(idx, -1); }, "Mover antes en el deck");
+                var down = smallBtn("→", "btn-icon", function () { moveBtn(idx, 1); }, "Mover después en el deck");
+                up.disabled = idx === 0;
+                down.disabled = idx === btns.length - 1;
+                tools.appendChild(up);
+                tools.appendChild(down);
+
+                var sw = document.createElement("label");
+                sw.className = "switch";
+                sw.title = "Si lo apagás, el botón no aparece en el celular (no se borra)";
+                var visChk = document.createElement("input");
+                visChk.type = "checkbox";
+                visChk.checked = b.enabled !== false;
+                visChk.onchange = function () { b.enabled = visChk.checked; markDirty(); renderList(); };
+                var tr = document.createElement("span");
+                tr.className = "track";
+                sw.appendChild(visChk);
+                sw.appendChild(tr);
+                sw.appendChild(document.createTextNode("Visible"));
+                tools.appendChild(sw);
+
+                if (b.builtin) {
+                    var pd = document.createElement("span");
+                    pd.className = "pill-def";
+                    pd.textContent = "Predeterminado";
+                    pd.title = "Viene con OmniDeck: se puede ocultar pero no borrar";
+                    tools.appendChild(pd);
+                } else {
+                    tools.appendChild(smallBtn("Eliminar", "btn-danger", function () {
+                        if (confirm("¿Eliminar el botón “" + (b.label || "sin nombre") + "”?")) {
+                            configData.buttons.splice(idx, 1);
+                            selIdx = Math.max(0, Math.min(idx, configData.buttons.length - 1));
+                            markDirty();
+                            renderButtons();
+                            if (!configData.buttons.length) $("md").classList.remove("detail-open");
+                        }
+                    }));
+                }
+                head.appendChild(tools);
+                inner.appendChild(head);
+
+                // Mixer y Ecualizador: no se editan; solo se mueven (← →) u ocultan (Visible)
+                if (isLocked(b)) {
+                    var lkBox = document.createElement("div");
+                    lkBox.className = "group locked-note";
+                    var lkIc = document.createElement("span");
+                    lkIc.className = "lock";
+                    lkIc.innerHTML = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+                    var lkTx = document.createElement("div");
+                    var lkT = document.createElement("div");
+                    lkT.className = "group-title";
+                    lkT.style.marginBottom = "3px";
+                    lkT.textContent = "Botón fijo";
+                    var lkS = document.createElement("div");
+                    lkS.className = "group-sub";
+                    lkS.style.margin = "0";
+                    lkS.textContent = "Este botón viene con el deck y no se puede editar ni borrar. Podés cambiarlo de lugar con las flechas ← → o arrastrándolo en la botonera, y ocultarlo con el interruptor Visible.";
+                    lkTx.appendChild(lkT);
+                    lkTx.appendChild(lkS);
+                    lkBox.appendChild(lkIc);
+                    lkBox.appendChild(lkTx);
+                    inner.appendChild(lkBox);
+                    box.appendChild(inner);
                     return;
                 }
 
-                btns.forEach(function (b, idx) {
-                    if (!b.action || typeof b.action !== "object") b.action = defaultAction("launch");
-                    var kind = kindOf(b);
-                    var act = b.action;
+                // ===== 1. Qué hace =====
+                var g1 = group("1", "Qué hace", "Poné un nombre y elegí qué pasa al tocar el botón.");
+                g1.appendChild(field("Nombre del botón", textInput(b.label, function (v) { b.label = v; h1.textContent = v || "Sin nombre"; })));
 
-                    var card = document.createElement("div");
-                    card.className = "btn-card t-" + kind;
-                    card.setAttribute("data-idx", idx);
-
-                    // --- cabecera: número + subir / bajar / eliminar ---
-                    var top = document.createElement("div");
-                    top.className = "btn-card-top";
-                    var idxEl = document.createElement("span");
-                    idxEl.className = "btn-index";
-                    idxEl.textContent = "#" + (idx + 1);
-                    var tools = document.createElement("div");
-                    tools.className = "top-tools";
-                    tools.appendChild(smallBtn("◀", "", function () { moveBtn(idx, -1); }, "Mover antes"));
-                    tools.appendChild(smallBtn("▶", "", function () { moveBtn(idx, 1); }, "Mover después"));
-                    var visLbl = document.createElement("label");
-                    visLbl.className = "vis-chk";
-                    visLbl.title = "Si lo desmarcás, el botón no aparece en el celular (no se borra)";
-                    var visChk = document.createElement("input");
-                    visChk.type = "checkbox";
-                    visChk.checked = b.enabled !== false;
-                    visChk.onchange = function () {
-                        b.enabled = visChk.checked;
-                        card.classList.toggle("hidden-btn", !b.enabled);
-                        markDirty();
-                    };
-                    visLbl.appendChild(visChk);
-                    visLbl.appendChild(document.createTextNode("Visible"));
-                    card.classList.toggle("hidden-btn", b.enabled === false);
-                    tools.appendChild(visLbl);
-                    if (b.builtin) {
-                        var pd = document.createElement("span");
-                        pd.className = "pill-def";
-                        pd.textContent = "Predeterminado";
-                        pd.title = "Viene con OmniDeck: se puede ocultar pero no borrar";
-                        tools.appendChild(pd);
-                    } else {
-                        tools.appendChild(smallBtn("Eliminar", "btn-danger", function () {
-                            if (confirm("¿Eliminar el botón “" + (b.label || "sin nombre") + "”?")) {
-                                configData.buttons.splice(idx, 1);
-                                markDirty();
-                                renderButtons();
-                            }
-                        }));
-                    }
-                    top.appendChild(idxEl);
-                    top.appendChild(tools);
-                    card.appendChild(top);
-
-                    // --- etiqueta ---
-                    card.appendChild(field("Nombre del botón", textInput(b.label, function (v) { b.label = v; })));
-
-                    // --- tipo de acción ---
-                    var selType = document.createElement("select");
-                    TYPES.forEach(function (ti) {
-                        var op = document.createElement("option");
-                        op.value = ti.v;
-                        op.textContent = ti.t;
-                        if (ti.v === kind) op.selected = true;
-                        selType.appendChild(op);
-                    });
-                    selType.onchange = function () {
-                        b.action = defaultAction(selType.value);
-                        markDirty();
-                        renderButtons();
-                    };
-                    card.appendChild(field("¿Qué hace?", selType));
-
-                    // --- campos según el tipo ---
-                    if (kind === "launch") {
-                        var pathInp = textInput(act.path, function (v) { act.path = v; },
-                            "C:\\Program Files\\Programa\\programa.exe");
-                        pathInp.setAttribute("data-role", "path");
-                        var rp = document.createElement("div");
-                        rp.className = "row-path";
-                        rp.appendChild(pathInp);
-                        var browse = smallBtn("Examinar…", "", function () {
-                            browse.disabled = true;
-                            setStatus("Se abrió el selector de archivos en tu PC…");
-                            api("/api/pick_file", "POST", {}).then(function (res) {
-                                browse.disabled = false;
-                                if (!res.path) { setStatus(""); return; }
-                                act.path = res.path;
-                                var def = !b.label || /^Bot[oó]n \d+$/.test(b.label);
-                                if (def) b.label = baseName(res.path);
-                                markDirty();
-                                if (!b.icon) {
-                                    api("/api/icons/from_exe", "POST", { path: res.path }).then(function (ic) {
-                                        b.icon = ic.path;
-                                        if (availableIcons.indexOf(ic.path) === -1) availableIcons.push(ic.path);
-                                        renderButtons();
-                                    }).catch(function () { renderButtons(); });
-                                } else { renderButtons(); }
-                                setStatus("Ruta cargada");
-                            }).catch(function (err) {
-                                browse.disabled = false;
-                                setStatus(err.message, true);
-                            });
-                        }, "Elegir el archivo con el explorador de Windows");
-                        rp.appendChild(browse);
-                        card.appendChild(field("Ruta del programa en tu PC", rp,
-                            "Podés pegar la ruta o usar Examinar. También sirve un acceso directo (.lnk) o %VARIABLES%."));
-                        card.appendChild(field("Argumentos (opcional)",
-                            textInput(joinArgs(act.args), function (v) { act.args = splitArgs(v); }, "--fullscreen")));
-                    } else if (kind === "hotkey") {
-                        card.appendChild(field("Atajo", textInput(act.keys, function (v) { act.keys = v; }, "ctrl+shift+m"),
-                            "Teclas unidas con +, por ejemplo windows+d o ctrl+alt+supr."));
-                    } else if (kind === "url") {
-                        card.appendChild(field("Dirección web", textInput(act.url, function (v) { act.url = v; }, "https://…")));
-                    } else if (kind === "script") {
-                        var ss = document.createElement("select");
-                        var list = scripts.slice();
-                        if (act.file && list.indexOf(act.file) === -1) list.unshift(act.file);
-                        if (!list.length) list.push("");
-                        list.forEach(function (n) {
-                            var op = document.createElement("option");
-                            op.value = n;
-                            op.textContent = n || "(no hay scripts en la carpeta scripts/)";
-                            if (n === act.file) op.selected = true;
-                            ss.appendChild(op);
-                        });
-                        ss.onchange = function () { act.file = ss.value; markDirty(); };
-                        card.appendChild(field("Script", ss, "Se ejecutan los .bat, .ps1 y .py de la carpeta scripts/ de tu proyecto."));
-                    } else if (kind === "text") {
-                        card.appendChild(field("Texto a escribir", textInput(act.text, function (v) { act.text = v; })));
-                    } else if (kind === "system") {
-                        var sc = document.createElement("select");
-                        SYSTEM_CMDS.forEach(function (c) {
-                            var op = document.createElement("option");
-                            op.value = c[0];
-                            op.textContent = c[1];
-                            if (c[0] === act.cmd) op.selected = true;
-                            sc.appendChild(op);
-                        });
-                        sc.onchange = function () { act.cmd = sc.value; markDirty(); };
-                        card.appendChild(field("Comando", sc));
-                    } else if (kind === "json") {
-                        var ta = document.createElement("textarea");
-                        ta.value = JSON.stringify(act, null, 2);
-                        ta.oninput = function () {
-                            try { b.action = JSON.parse(ta.value); ta.style.borderColor = ""; markDirty(); }
-                            catch (e) { ta.style.borderColor = "#ef4444"; }
-                        };
-                        card.appendChild(field("Acción en JSON", ta,
-                            "Para macros: {\"type\":\"macro\",\"steps\":[…]}. Tipos: system, hotkey, text, launch, url, script, delay."));
-                    } else if (kind === "open_spotify") {
-                        var p1 = document.createElement("div");
-                        p1.className = "hint";
-                        p1.textContent = "Abre Spotify si está cerrado y muestra el Mixer con Spotify elegido.";
-                        card.appendChild(p1);
-                    } else if (kind === "open_mixer") {
-                        var p2 = document.createElement("div");
-                        p2.className = "hint";
-                        p2.textContent = "Abre el Mixer (programas con audio, volumen y reproductor de cada uno).";
-                        card.appendChild(p2);
-                    }
-
-                    // --- ícono ---
-                    var fIcon = document.createElement("div");
-                    fIcon.className = "field";
-                    var il = document.createElement("label");
-                    il.textContent = "Ícono";
-                    fIcon.appendChild(il);
-                    var rowIcon = document.createElement("div");
-                    rowIcon.className = "icon-row";
-                    var thumb = document.createElement("img");
-                    thumb.className = "icon-thumb";
-                    thumb.src = b.icon || BLANK_GIF;
-                    thumb.alt = "";
-                    var selIcon = document.createElement("select");
-                    var eo = document.createElement("option");
-                    eo.value = "";
-                    eo.textContent = "Sin ícono";
-                    selIcon.appendChild(eo);
-                    var all = availableIcons.slice();
-                    if (b.icon && all.indexOf(b.icon) === -1) all.unshift(b.icon);
-                    all.forEach(function (ic) {
-                        var op = document.createElement("option");
-                        op.value = ic;
-                        op.textContent = ic.replace("/icons/", "");
-                        if (b.icon === ic) op.selected = true;
-                        selIcon.appendChild(op);
-                    });
-                    selIcon.onchange = function () { b.icon = selIcon.value; thumb.src = b.icon || BLANK_GIF; markDirty(); };
-                    rowIcon.appendChild(thumb);
-                    rowIcon.appendChild(selIcon);
-                    fIcon.appendChild(rowIcon);
-
-                    var itools = document.createElement("div");
-                    itools.className = "icon-tools";
-                    var fileInp = document.createElement("input");
-                    fileInp.type = "file";
-                    fileInp.accept = ".png,.svg,.jpg,.jpeg,.webp";
-                    fileInp.style.display = "none";
-                    fileInp.onchange = function () {
-                        if (!fileInp.files || !fileInp.files[0]) return;
-                        var fd = new FormData();
-                        fd.append("file", fileInp.files[0]);
-                        fetch("/api/icons", { method: "POST", body: fd })
-                            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || "Error"); return j; }); })
-                            .then(function (res) {
-                                if (availableIcons.indexOf(res.path) === -1) availableIcons.push(res.path);
-                                b.icon = res.path;
-                                markDirty();
-                                renderButtons();
-                                setStatus("Ícono subido");
-                            })
-                            .catch(function (e) { setStatus("No se pudo subir el ícono: " + e.message, true); });
-                    };
-                    itools.appendChild(smallBtn("Subir imagen…", "", function () { fileInp.click(); }, "PNG, SVG, JPG o WEBP (máx. 512 KB)"));
-                    if (kind === "launch") {
-                        itools.appendChild(smallBtn("Usar ícono del programa", "", function () {
-                            if (!act.path) { setStatus("Primero elegí la ruta del programa", true); return; }
-                            api("/api/icons/from_exe", "POST", { path: act.path }).then(function (ic) {
-                                b.icon = ic.path;
-                                if (availableIcons.indexOf(ic.path) === -1) availableIcons.push(ic.path);
-                                markDirty();
-                                renderButtons();
-                                setStatus("Ícono tomado del programa");
-                            }).catch(function (e) { setStatus(e.message, true); });
-                        }));
-                    }
-                    if (b.icon) {
-                        itools.appendChild(smallBtn("Quitar", "", function () { b.icon = ""; markDirty(); renderButtons(); }));
-                    }
-                    itools.appendChild(fileInp);
-                    fIcon.appendChild(itools);
-                    card.appendChild(fIcon);
-
-                    // --- detectar si está abierto + color al encenderse ---
-                    var isSys = act.type === "system";
-                    if (!b.builtin && kind !== "open_mixer" && kind !== "open_spotify" && !isSys) {
-                        var detInp = textInput(b.detect || "", function (v) { b.detect = v.trim(); }, "ej: msedge.exe");
-                        var fDet = field("Detectar si está abierto (nombre del .exe)", detInp);
-                        var hint = document.createElement("div");
-                        hint.className = "hint";
-                        hint.textContent = "Cuando ese programa esté abierto en la PC, el botón se ilumina con su color. Si lo dejás vacío se detecta solo a partir de la ruta.";
-                        fDet.appendChild(hint);
-                        if (kind === "launch" && act.path) {
-                            var tools2 = document.createElement("div");
-                            tools2.className = "icon-tools";
-                            tools2.appendChild(smallBtn("Detectar automáticamente", "", function () {
-                                api("/api/process_name", "POST", { path: act.path }).then(function (r) {
-                                    if (r && r.name) { b.detect = r.name; markDirty(); renderButtons(); setStatus("Se detectará: " + r.name); }
-                                    else setStatus("No pude saber el nombre del proceso; escribilo a mano", true);
-                                }).catch(function (e) { setStatus(e.message, true); });
-                            }));
-                            fDet.appendChild(tools2);
-                        }
-                        card.appendChild(fDet);
-
-                        var fCol = field("Color al estar abierto", document.createElement("span"));
-                        var cr = document.createElement("div");
-                        cr.className = "color-row";
-                        var sw = document.createElement("span");
-                        sw.className = "color-sw";
-                        var colInp = document.createElement("input");
-                        colInp.type = "color";
-                        var manual = /^#[0-9a-fA-F]{6}$/.test(b.accent || "");
-                        colInp.value = manual ? b.accent : "#3eae6b";
-                        sw.style.background = manual ? b.accent : "#e2e8f0";
-                        colInp.oninput = function () { b.accent = colInp.value; sw.style.background = colInp.value; markDirty(); autoLbl.textContent = "Color elegido a mano"; };
-                        var autoLbl = document.createElement("span");
-                        autoLbl.className = "hint";
-                        autoLbl.textContent = manual ? "Color elegido a mano" : (b.icon ? "Automático (color principal del ícono)" : "Automático (verde)");
-                        if (!manual && b.icon) {
-                            editorDominant(b.icon, function (c) { if (c && !b.accent) { sw.style.background = c; colInp.value = c; } });
-                        }
-                        cr.appendChild(sw);
-                        cr.appendChild(colInp);
-                        cr.appendChild(smallBtn("Automático", "", function () { delete b.accent; markDirty(); renderButtons(); }));
-                        cr.appendChild(autoLbl);
-                        fCol.replaceChild(cr, fCol.querySelector("span"));
-                        card.appendChild(fCol);
-                    }
-
-                    // --- probar ---
-                    if (kind !== "open_mixer" && kind !== "open_spotify") {
-                        var foot = document.createElement("div");
-                        foot.className = "icon-tools";
-                        foot.appendChild(smallBtn("▶ Probar este botón", "", function () {
-                            api("/api/test_action", "POST", b.action).then(function (res) {
-                                if (res.ok === false) setStatus(res.err || "No se pudo ejecutar", true);
-                                else setStatus("Botón ejecutado en la PC");
-                            }).catch(function (e) { setStatus(e.message, true); });
-                        }));
-                        card.appendChild(foot);
-                    }
-
-                    container.appendChild(card);
+                var selType = document.createElement("select");
+                TYPES.forEach(function (ti) {
+                    var op = document.createElement("option");
+                    op.value = ti.v;
+                    op.textContent = ti.t;
+                    if (ti.v === kind) op.selected = true;
+                    selType.appendChild(op);
                 });
+                selType.onchange = function () {
+                    b.action = defaultAction(selType.value);
+                    markDirty();
+                    renderButtons();
+                };
+                g1.appendChild(field("Al tocarlo…", selType));
+
+                if (kind === "launch") {
+                    var pathInp = textInput(act.path, function (v) { act.path = v; },
+                        "C:\\Program Files\\Programa\\programa.exe", "path");
+                    var rp = document.createElement("div");
+                    rp.className = "row-path";
+                    rp.appendChild(pathInp);
+                    var browse = smallBtn("Examinar…", "", function () {
+                        browse.disabled = true;
+                        setStatus("Se abrió el selector de archivos en tu PC…");
+                        api("/api/pick_file", "POST", {}).then(function (res) {
+                            browse.disabled = false;
+                            if (!res.path) { setStatus(""); return; }
+                            act.path = res.path;
+                            var def = !b.label || /^Bot[oó]n \d+$/.test(b.label);
+                            if (def) b.label = baseName(res.path);
+                            markDirty();
+                            if (!b.icon) {
+                                api("/api/icons/from_exe", "POST", { path: res.path }).then(function (ic) {
+                                    b.icon = ic.path;
+                                    if (availableIcons.indexOf(ic.path) === -1) availableIcons.push(ic.path);
+                                    renderButtons();
+                                }).catch(function () { renderButtons(); });
+                            } else { renderButtons(); }
+                            setStatus("Ruta cargada");
+                        }).catch(function (err) {
+                            browse.disabled = false;
+                            setStatus(err.message, true);
+                        });
+                    }, "Elegir el archivo con el explorador de Windows");
+                    rp.appendChild(browse);
+                    g1.appendChild(field("Ruta del programa en tu PC", rp,
+                        "Podés pegar la ruta o usar Examinar. También sirve un acceso directo (.lnk) o %VARIABLES%."));
+                    g1.appendChild(field("Argumentos (opcional)",
+                        textInput(joinArgs(act.args), function (v) { act.args = splitArgs(v); }, "--fullscreen")));
+                } else if (kind === "hotkey") {
+                    g1.appendChild(field("Atajo", textInput(act.keys, function (v) { act.keys = v; }, "ctrl+shift+m", "main"),
+                        "Teclas unidas con +, por ejemplo windows+d o ctrl+alt+supr."));
+                } else if (kind === "url") {
+                    g1.appendChild(field("Dirección web", textInput(act.url, function (v) { act.url = v; }, "https://…", "main")));
+                } else if (kind === "script") {
+                    var ss = document.createElement("select");
+                    var list = scripts.slice();
+                    if (act.file && list.indexOf(act.file) === -1) list.unshift(act.file);
+                    if (!list.length) list.push("");
+                    list.forEach(function (n) {
+                        var op = document.createElement("option");
+                        op.value = n;
+                        op.textContent = n || "(no hay scripts en la carpeta scripts/)";
+                        if (n === act.file) op.selected = true;
+                        ss.appendChild(op);
+                    });
+                    ss.onchange = function () { act.file = ss.value; markDirty(); renderList(); };
+                    g1.appendChild(field("Script", ss, "Se ejecutan los .bat, .ps1 y .py de la carpeta scripts/ de tu proyecto."));
+                } else if (kind === "text") {
+                    g1.appendChild(field("Texto a escribir", textInput(act.text, function (v) { act.text = v; }, "", "main")));
+                } else if (kind === "system") {
+                    var sc = document.createElement("select");
+                    SYSTEM_CMDS.forEach(function (c) {
+                        var op = document.createElement("option");
+                        op.value = c[0];
+                        op.textContent = c[1];
+                        if (c[0] === act.cmd) op.selected = true;
+                        sc.appendChild(op);
+                    });
+                    sc.onchange = function () { act.cmd = sc.value; markDirty(); renderList(); };
+                    g1.appendChild(field("Comando", sc));
+                } else if (kind === "json") {
+                    var ta = document.createElement("textarea");
+                    ta.value = JSON.stringify(act, null, 2);
+                    ta.oninput = function () {
+                        try { b.action = JSON.parse(ta.value); ta.classList.remove("bad"); markDirty(); }
+                        catch (e) { ta.classList.add("bad"); }
+                    };
+                    g1.appendChild(field("Acción en JSON", ta,
+                        "Para macros: {\"type\":\"macro\",\"steps\":[…]}. Tipos: system, hotkey, text, launch, url, script, delay."));
+                } else if (kind === "open_spotify") {
+                    var p1 = document.createElement("div");
+                    p1.className = "hint";
+                    p1.textContent = "Abre Spotify si está cerrado y muestra el Mixer con Spotify elegido.";
+                    g1.appendChild(p1);
+                } else if (kind === "open_mixer") {
+                    var p2 = document.createElement("div");
+                    p2.className = "hint";
+                    p2.textContent = "Abre el Mixer (programas con audio, volumen y reproductor de cada uno).";
+                    g1.appendChild(p2);
+                }
+
+                if (kind !== "open_mixer" && kind !== "open_spotify") {
+                    var foot = document.createElement("div");
+                    foot.className = "icon-tools";
+                    foot.appendChild(smallBtn("▶ Probar este botón", "", function () {
+                        api("/api/test_action", "POST", b.action).then(function (res) {
+                            if (res.ok === false) setStatus(res.err || "No se pudo ejecutar", true);
+                            else setStatus("Botón ejecutado en la PC");
+                        }).catch(function (e) { setStatus(e.message, true); });
+                    }, "Lo ejecuta ahora en la PC, sin guardar"));
+                    g1.appendChild(foot);
+                }
+                inner.appendChild(g1);
+
+                // ===== 2. Ícono =====
+                var g2 = group("2", "Ícono", "La imagen que se ve en el botón del deck.");
+                var rowIcon = document.createElement("div");
+                rowIcon.className = "icon-row";
+                var thumb = document.createElement("img");
+                thumb.className = "icon-thumb";
+                thumb.src = b.icon || defaultIconUri(b);
+                thumb.alt = "";
+                var selIcon = document.createElement("select");
+                var eo = document.createElement("option");
+                eo.value = "";
+                eo.textContent = "Predeterminado (el del deck)";
+                selIcon.appendChild(eo);
+                var all = availableIcons.slice();
+                if (b.icon && all.indexOf(b.icon) === -1) all.unshift(b.icon);
+                all.forEach(function (ic) {
+                    var op = document.createElement("option");
+                    op.value = ic;
+                    op.textContent = ic.replace("/icons/", "");
+                    if (b.icon === ic) op.selected = true;
+                    selIcon.appendChild(op);
+                });
+                selIcon.onchange = function () { b.icon = selIcon.value; markDirty(); renderButtons(); };
+                rowIcon.appendChild(thumb);
+                rowIcon.appendChild(selIcon);
+                g2.appendChild(rowIcon);
+
+                var itools = document.createElement("div");
+                itools.className = "icon-tools";
+                var fileInp = document.createElement("input");
+                fileInp.type = "file";
+                fileInp.accept = ".png,.svg,.jpg,.jpeg,.webp";
+                fileInp.style.display = "none";
+                fileInp.onchange = function () {
+                    if (!fileInp.files || !fileInp.files[0]) return;
+                    var fd = new FormData();
+                    fd.append("file", fileInp.files[0]);
+                    fetch("/api/icons", { method: "POST", body: fd })
+                        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || "Error"); return j; }); })
+                        .then(function (res) {
+                            if (availableIcons.indexOf(res.path) === -1) availableIcons.push(res.path);
+                            b.icon = res.path;
+                            markDirty();
+                            renderButtons();
+                            setStatus("Ícono subido");
+                        })
+                        .catch(function (e) { setStatus("No se pudo subir el ícono: " + e.message, true); });
+                };
+                itools.appendChild(smallBtn("Subir imagen…", "", function () { fileInp.click(); }, "PNG, SVG, JPG o WEBP (máx. 512 KB)"));
+                if (kind === "launch") {
+                    itools.appendChild(smallBtn("Usar ícono del programa", "", function () {
+                        if (!act.path) { setStatus("Primero elegí la ruta del programa", true); return; }
+                        api("/api/icons/from_exe", "POST", { path: act.path }).then(function (ic) {
+                            b.icon = ic.path;
+                            if (availableIcons.indexOf(ic.path) === -1) availableIcons.push(ic.path);
+                            markDirty();
+                            renderButtons();
+                            setStatus("Ícono tomado del programa");
+                        }).catch(function (e) { setStatus(e.message, true); });
+                    }));
+                }
+                if (b.icon) {
+                    itools.appendChild(smallBtn("Quitar", "", function () { b.icon = ""; markDirty(); renderButtons(); }));
+                }
+                itools.appendChild(fileInp);
+                g2.appendChild(itools);
+                inner.appendChild(g2);
+
+                // ===== 3. Cuando está abierto =====
+                var isSys = act.type === "system";
+                if (!b.builtin && kind !== "open_mixer" && kind !== "open_spotify" && !isSys) {
+                    var g3 = group("3", "Cuando el programa está abierto", "El botón se ilumina con un color mientras ese programa está abierto en la PC.");
+                    var detInp = textInput(b.detect || "", function (v) { b.detect = v.trim(); }, "ej: msedge.exe");
+                    var fDet = field("Programa a detectar (nombre del .exe)", detInp);
+                    var hint = document.createElement("div");
+                    hint.className = "hint";
+                    hint.textContent = "Si lo dejás vacío se detecta solo a partir de la ruta.";
+                    fDet.appendChild(hint);
+                    if (kind === "launch" && act.path) {
+                        var tools2 = document.createElement("div");
+                        tools2.className = "icon-tools";
+                        tools2.appendChild(smallBtn("Detectar automáticamente", "", function () {
+                            api("/api/process_name", "POST", { path: act.path }).then(function (r) {
+                                if (r && r.name) { b.detect = r.name; markDirty(); renderButtons(); setStatus("Se detectará: " + r.name); }
+                                else setStatus("No pude saber el nombre del proceso; escribilo a mano", true);
+                            }).catch(function (e) { setStatus(e.message, true); });
+                        }));
+                        fDet.appendChild(tools2);
+                    }
+                    g3.appendChild(fDet);
+
+                    var fCol = field("Color al estar abierto", document.createElement("span"));
+                    var cr = document.createElement("div");
+                    cr.className = "color-row";
+                    var csw = document.createElement("span");
+                    csw.className = "color-sw";
+                    var colInp = document.createElement("input");
+                    colInp.type = "color";
+                    var manual = /^#[0-9a-fA-F]{6}$/.test(b.accent || "");
+                    colInp.value = manual ? b.accent : "#3eae6b";
+                    csw.style.background = manual ? b.accent : "var(--hover)";
+                    var autoLbl = document.createElement("span");
+                    autoLbl.className = "hint";
+                    autoLbl.style.margin = "0";
+                    colInp.oninput = function () { b.accent = colInp.value; csw.style.background = colInp.value; markDirty(); autoLbl.textContent = "Color elegido a mano"; };
+                    autoLbl.textContent = manual ? "Color elegido a mano" : (b.icon ? "Automático (color principal del ícono)" : "Automático (verde)");
+                    if (!manual && b.icon) {
+                        editorDominant(b.icon, function (c) { if (c && !b.accent) { csw.style.background = c; colInp.value = c; } });
+                    }
+                    cr.appendChild(csw);
+                    cr.appendChild(colInp);
+                    cr.appendChild(smallBtn("Automático", "", function () { delete b.accent; markDirty(); renderButtons(); }));
+                    cr.appendChild(autoLbl);
+                    fCol.replaceChild(cr, fCol.querySelector("span"));
+                    g3.appendChild(fCol);
+                    inner.appendChild(g3);
+                }
+
+                box.appendChild(inner);
             }
+
+            function renderButtons() { renderList(); renderDetail(); }
 
             function moveBtn(idx, d) {
                 var j = idx + d, a = configData.buttons;
                 if (j < 0 || j >= a.length) return;
                 var t = a[idx]; a[idx] = a[j]; a[j] = t;
+                selIdx = j;
                 markDirty();
                 renderButtons();
             }
@@ -688,42 +1350,36 @@
                 if (!Array.isArray(configData.buttons)) configData.buttons = [];
                 var n = configData.buttons.length + 1;
                 configData.buttons.push({ id: newId(), label: "Botón " + n, icon: "", color: "#2563eb", action: defaultAction("launch") });
+                selIdx = configData.buttons.length - 1;
                 markDirty();
+                showPage("buttons");
                 renderButtons();
-                var cards = document.querySelectorAll(".btn-card");
-                var last = cards[cards.length - 1];
-                if (last) {
-                    last.scrollIntoView({ behavior: "smooth", block: "center" });
-                    var p = last.querySelector("[data-role=path]");
-                    if (p) p.focus();
-                }
+                $("md").classList.add("detail-open");
+                var ls = $("buttonsList").closest(".list-scroll");
+                if (ls) ls.scrollTop = ls.scrollHeight;
+                var p = $("buttonDetail").querySelector("[data-role=path]");
+                if (p) p.focus();
             };
 
             // Revisa que cada botón tenga lo mínimo para funcionar
             function validate() {
-                var cards = document.querySelectorAll(".btn-card");
-                var firstBad = null;
-                configData.buttons.forEach(function (b, i) {
-                    var a = b.action || {}, missing = false, el = null;
-                    if (a.type === "launch" && !String(a.path || "").trim()) { missing = true; el = cards[i] && cards[i].querySelector("[data-role=path]"); }
-                    if (a.type === "hotkey" && !String(a.keys || "").trim()) missing = true;
-                    if (a.type === "url" && !/^https?:\/\/.+/i.test(String(a.url || ""))) missing = true;
-                    if (a.type === "script" && !a.file) missing = true;
-                    if (a.type === "text" && !a.text) missing = true;
-                    if (missing) {
-                        if (el) el.classList.add("bad");
-                        if (!firstBad) firstBad = { card: cards[i], n: i + 1 };
-                    }
-                });
-                return firstBad;
+                var btns = configData.buttons || [];
+                for (var i = 0; i < btns.length; i++) {
+                    var m = missingOf(btns[i]);
+                    if (m) return { idx: i, n: i + 1, role: m };
+                }
+                return null;
             }
 
             window.saveConfig = function () {
                 var bad = validate();
                 if (bad) {
-                    bad.card.scrollIntoView({ behavior: "smooth", block: "center" });
+                    showPage("buttons");
+                    selectButton(bad.idx);
+                    var el = $("buttonDetail").querySelector("[data-role=" + bad.role + "]");
+                    if (el) { el.classList.add("bad"); el.focus(); }
                     setStatus("Al botón #" + bad.n + " le falta completar lo que hace (ruta, atajo, enlace…)", true);
-                    return;
+                    return Promise.resolve(false);
                 }
                 var s = configData.settings = configData.settings || {};
                 s.grid = { cols: Number($("gridCols").value) || 4, rows: (s.grid && s.grid.rows) || 2 };
@@ -747,10 +1403,15 @@
 
                 var body = Object.assign({}, configData);
                 delete body.layout;          // el diseño del celular lo maneja el propio celular
-                api("/api/config", "PUT", body).then(function () {
-                    dirty = false;
+                var sb = $("saveBtn");
+                sb.disabled = true;
+                return api("/api/config", "PUT", body).then(function () {
+                    sb.disabled = false;
+                    setDirty(false);
                     setStatus("Guardado y enviado al deck");
-                }).catch(function (err) { setStatus("Error al guardar: " + err.message, true); });
+                    renderList();
+                    return true;
+                }).catch(function (err) { sb.disabled = false; setStatus("Error al guardar: " + err.message, true); return false; });
             };
 
             window.resetLayout = function () {
@@ -773,6 +1434,7 @@
                 if (Array.isArray(res[2])) scripts = res[2];
                 renderSettings();
                 renderButtons();
+                $("gridCols").addEventListener("change", renderList);
                 ["gridCols", "telemetryInterval", "lhmUrl", "pingHost", "pingPort", "lanToken", "weatherCity", "weatherLat", "weatherLon"]
                     .forEach(function (id) { $(id).addEventListener("input", markDirty); });
             }).catch(function () {

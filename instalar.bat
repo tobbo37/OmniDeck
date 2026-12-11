@@ -1,6 +1,6 @@
 @echo off
 cd /d "%~dp0"
-title Instalador de StreamDeck
+title Instalador de OmniDeck
 
 rem --- Verifica que el proyecto este descomprimido y completo ---
 if not exist "%~dp0instalar.ps1" goto faltan

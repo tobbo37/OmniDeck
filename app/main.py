@@ -1,9 +1,13 @@
-"""Servidor principal: FastAPI + WebSocket. Ejecutar con run.bat (o: python -m uvicorn app.main:app --host 0.0.0.0 --port 8000)."""
+"""Servidor principal: FastAPI + WebSocket. Se abre con abrir.bat (o, para ver errores: depurar.bat / python -m uvicorn app.main:app --host 0.0.0.0 --port 8000)."""
 import asyncio
 import faulthandler
+import importlib.util
 import logging
+import ntpath
 import os
+import re
 import subprocess
+import sys
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -13,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Request, Response, UploadFile, WebSo
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import actions, audio, comexec, eqtools, media, memtools, procwatch, spectrum, telemetry, weather  # noqa: F401  (comexec arranca el proceso de audio aparte)
+from . import actions, audio, comexec, eqtools, media, memtools, procwatch, spectrum, telemetry, updater, weather  # noqa: F401  (comexec arranca el proceso de audio aparte)
 from .config_store import BASE, ICONS_DIR, SCRIPTS_DIR, sanitize_layout, store
 from .hub import hub
 
@@ -106,19 +110,54 @@ async def running_loop():
 
 
 async def spectrum_loop():
-    """Manda el espectro de audio a los celulares que tienen el mixer abierto (~20 cuadros por segundo)."""
+    """Manda el espectro de audio a los celulares que tienen el mixer abierto (~40 cuadros por segundo)."""
+    last, last_t = None, 0.0
     while True:
         try:
             if not hub.clients or not spectrum.active():
+                last = None
                 await asyncio.sleep(0.4)
                 continue
             data = spectrum.read()
-            await hub.broadcast("spectrum", data, cache=False)
-            await asyncio.sleep(0.05 if data["live"] else 1.0)
+            now = time.monotonic()
+            if data != last or now - last_t > 0.3:      # sin cambios (silencio) alcanza con avisar cada tanto
+                await hub.broadcast("spectrum", data, cache=False)
+                last, last_t = data, now
+            await asyncio.sleep(0.025 if data["live"] else 1.0)
             continue
         except Exception:
             log.exception("Error en spectrum_loop")
         await asyncio.sleep(1.0)
+
+
+# --- luz ambiente: inicio ---
+_amb: dict = {"ids": [], "ping": 0.0}      # apps con la luz ambiente prendida (las avisa el celular) y cuando avisó
+
+
+async def ambient_loop():
+    """Nivel de sonido de cada programa con la luz ambiente prendida (~15 veces por segundo, solo si un celular la usa)."""
+    last, last_t = None, 0.0
+    while True:
+        try:
+            ids = _amb["ids"]
+            if not hub.clients or not ids or time.monotonic() - _amb["ping"] > 6.0:
+                last = None
+                await asyncio.sleep(0.4)
+                continue
+            lv = await audio.get_levels(ids)
+            if not lv:
+                await asyncio.sleep(0.5)
+                continue
+            now = time.monotonic()
+            if lv != last or now - last_t > 0.3:
+                await hub.broadcast("levels", lv, cache=False)
+                last, last_t = lv, now
+            await asyncio.sleep(0.03)
+            continue
+        except Exception:
+            log.exception("Error en ambient_loop")
+        await asyncio.sleep(1.0)
+# --- luz ambiente: fin ---
 
 
 async def weather_loop():
@@ -145,7 +184,9 @@ async def lifespan(app: FastAPI):
         audio_loop(),
         running_loop(),
         spectrum_loop(),
+        ambient_loop(),
         weather_loop(),
+        updater.loop(),
         store.watch(on_config_changed),
     )]
     yield
@@ -153,7 +194,7 @@ async def lifespan(app: FastAPI):
         t.cancel()
 
 
-app = FastAPI(title="StreamDeck Dashboard", lifespan=lifespan)
+app = FastAPI(title="OmniDeck", lifespan=lifespan)
 
 
 # ---------------- Seguridad y control de caché ----------------
@@ -176,6 +217,16 @@ async def local_only_guard(request: Request, call_next):
 @app.get("/api/config")
 async def get_config():
     return store.data
+
+
+@app.get("/api/update")
+async def get_update(refresh: int = 0):
+    """Estado de actualizaciones (lo consulta el icono de la bandeja). ?refresh=1 vuelve a preguntarle a GitHub."""
+    if refresh:
+        await updater.refresh()
+    elif updater.state["checked"] is None:
+        await updater.check()
+    return updater.state
 
 
 @app.put("/api/config")
@@ -231,6 +282,13 @@ async def pick_file():
     return {"path": path}
 
 
+def _icon_filename(src: str) -> str:
+    """Nombre del PNG según el programa: C:\\...\\Spotify.exe -> Spotify.png (si no hay nombre usable, uno al azar)."""
+    base = ntpath.splitext(ntpath.basename(src))[0]
+    base = re.sub(r"[^\w .\-]", "", base).strip(" .")[:60]
+    return f"{base}.png" if base else f"{uuid.uuid4().hex[:10]}.png"
+
+
 @app.post("/api/icons/from_exe")
 async def icon_from_exe(request: Request):
     """Saca el ícono de un .exe / acceso directo con PowerShell (sin instalar nada) y lo guarda como PNG."""
@@ -240,7 +298,7 @@ async def icon_from_exe(request: Request):
         raise HTTPException(501, "Solo disponible en Windows")
     if not os.path.isfile(src):
         raise HTTPException(400, "Esa ruta no existe o no es un archivo")
-    name = f"{uuid.uuid4().hex[:10]}.png"
+    name = _icon_filename(src)      # mismo programa = mismo archivo (se reemplaza, no se acumulan copias)
     out = ICONS_DIR / name
     script = ("Add-Type -AssemblyName System.Drawing; "
               "$i=[System.Drawing.Icon]::ExtractAssociatedIcon($env:SD_SRC); if($i -eq $null){exit 2}; "
@@ -300,7 +358,10 @@ async def build_mixer() -> dict:
     """Programas con audio: volumen/mute (proceso de audio) + media de cada uno (sesiones de Windows)."""
     sessions = await audio.get_sessions()
     media_list = await media.get_mixer_media()
-    return {"apps": media.merge_apps(sessions, media_list)}
+    apps = media.merge_apps(sessions, media_list)
+    # La captura del espectro abre un flujo de audio de este mismo servidor (python.exe): no es un programa del usuario
+    apps = [a for a in apps if str(a.get("id", "")).lower() not in ("python.exe", "pythonw.exe")]
+    return {"apps": apps}
 
 
 @app.get("/api/mixer")
@@ -389,16 +450,39 @@ async def get_cover(src: str = "", app: str = ""):
 # ---------------- WebSocket ----------------
 
 _last_editor_open = 0.0
+_editor_proc: subprocess.Popen | None = None
+
+
+def _spawn_editor_window(url: str) -> bool:
+    """Abre el editor en una ventana propia (editor_window.py, usa pywebview).
+    Devuelve False si no se puede (falta pywebview o el script) y entonces se usa el navegador."""
+    global _editor_proc
+    if _editor_proc is not None and _editor_proc.poll() is None:
+        return True                                  # ya hay una ventana del editor abierta
+    script = BASE / "editor_window.py"
+    if not script.exists() or importlib.util.find_spec("webview") is None:
+        return False
+    try:
+        _editor_proc = subprocess.Popen(
+            [sys.executable, str(script), url], cwd=str(BASE), stdin=subprocess.DEVNULL,
+            creationflags=0x08000000 if os.name == "nt" else 0)      # CREATE_NO_WINDOW: sin consola extra
+        return True
+    except Exception:
+        log.exception("No se pudo abrir la ventana del editor")
+        return False
 
 
 async def open_editor_on_pc(port: int) -> None:
-    """Botón "Agregar Botón" del celular: abre el editor en el navegador de la PC (como mucho una vez cada 2 s)."""
+    """Botón "Agregar Botón" del celular: abre el editor en una ventana de la PC (como mucho una vez cada 2 s).
+    Si no está instalado pywebview, cae al navegador predeterminado."""
     global _last_editor_open
     now = time.monotonic()
     if now - _last_editor_open < 2.0:
         return
     _last_editor_open = now
     url = f"http://127.0.0.1:{port}/editor"
+    if await asyncio.to_thread(_spawn_editor_window, url):
+        return
     try:
         if os.name == "nt":
             await asyncio.to_thread(os.startfile, url)       # navegador predeterminado de Windows
@@ -467,6 +551,10 @@ async def _apply_eq(data: dict):
 
 async def handle_message(msg: dict):
     t = msg.get("type")
+    if t == "ambient_on":
+        _amb["ids"] = [str(i)[:100] for i in (msg.get("apps") or []) if i][:8]
+        _amb["ping"] = time.monotonic()
+        return
     if t == "spectrum_on":
         spectrum.ping()
         return

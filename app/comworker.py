@@ -78,17 +78,20 @@ def main() -> None:
         if not line:
             continue
         rid = None
+        weight = 1
         try:
             req = json.loads(line)
             rid = req.get("id")
             fn = getattr(MODS[req["m"]], req["f"])
             res = fn(*req.get("a", []))
+            if req["f"] == "_levels" and not (isinstance(res, dict) and res.get("r")):
+                weight = 0      # solo lee medidores ya guardados: no acumula objetos COM, no cuenta para renovar el proceso
             out = {"id": rid, "ok": True, "res": res}
             text = json.dumps(out, ensure_ascii=False,
                               default=lambda o: sorted(o) if isinstance(o, (set, frozenset)) else str(o))
         except Exception as e:  # noqa: BLE001
             text = json.dumps({"id": rid, "ok": False, "err": f"{type(e).__name__}: {e}"}, ensure_ascii=False)
-        served += 1
+        served += weight
         if served >= RECYCLE_AFTER:
             # Renovación programada: avisa en la respuesta y sale limpio; el servidor arranca uno nuevo.
             if text.endswith("}"):

@@ -1,10 +1,4 @@
-# Entorno virtual y caché de Python (se recrean con instalar.bat)
-.venv/
-venv/
-__pycache__/
-*.pyc
-
-# Datos personales de cada usuario (se crean solos al primer arranque)
+# --- Datos personales de cada usuario (NUNCA subir: tus botones, tus rutas, tu ecualizador) ---
 config.json
 config.bad
 config.tmp
@@ -12,21 +6,27 @@ eq.json
 static/icons/*
 !static/icons/.gitkeep
 
-# Scripts propios del usuario
-scripts/*
-!scripts/LEEME.txt
-
-# Basura de editores / Windows
-.vscode/
-.idea/
-Thumbs.db
-*.log
-dist/
-build/
-
+# --- Se genera al instalar / usar ---
+.venv/
 LibreHardwareMonitor/
 logs/
 .backup/
+static/dashboard/fonts/
 
-platform-tools/
+# --- Python / editor / build ---
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+dist/
+OmniDeck.zip
+
 adb/backup_*/
+platform-tools/
+*.apk
+
+
+adb/backup_*/
+platform-tools/
+*.apk
+

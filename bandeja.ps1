@@ -1,4 +1,5 @@
-# Arranca el servidor en segundo plano y deja un icono "SD" junto al reloj de Windows (clic derecho = menu).
+# Arranca el servidor en segundo plano y deja el icono de OmniDeck junto al reloj de Windows (clic derecho = menu).
+# Tambien avisa cuando hay una version nueva (via /api/update del servidor, o GitHub directo si el servidor no contesta).
 $ErrorActionPreference = 'Continue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -6,15 +7,17 @@ Set-Location $root
 
 # Una sola copia a la vez
 $created = $false
-$mutex = New-Object System.Threading.Mutex($true, 'StreamDeckBandeja', [ref]$created)
+$mutex = New-Object System.Threading.Mutex($true, 'OmniDeckBandeja', [ref]$created)
 if (-not $created) { exit }
 
 $py = Join-Path $root '.venv\Scripts\python.exe'
 $logDir = Join-Path $root 'logs'
 $logFile = Join-Path $logDir 'servidor.log'
+$Repo = 'tobbo37/OmniDeck'      # usuario/repositorio de GitHub (el mismo que en lanzador.ps1)
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 if (-not (Test-Path $py)) {
-    [System.Windows.Forms.MessageBox]::Show("Falta instalar. Ejecuta instalar.bat primero.", "StreamDeck") | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("Falta instalar. Ejecuta instalar.bat primero.", "OmniDeck") | Out-Null
     exit
 }
 
@@ -43,21 +46,28 @@ $ip = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
     Select-Object -First 1 -ExpandProperty IPAddress
 $url = "http://${ip}:8000"
 
-# Icono redondo azul con "SD"
-$bmp = New-Object System.Drawing.Bitmap 32, 32
-$g = [System.Drawing.Graphics]::FromImage($bmp)
-$g.SmoothingMode = 'AntiAlias'
-$g.TextRenderingHint = 'AntiAlias'
-$g.Clear([System.Drawing.Color]::Transparent)
-$g.FillEllipse((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 41, 128, 185))), 1, 1, 30, 30)
-$font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-$g.DrawString('SD', $font, [System.Drawing.Brushes]::White, 4, 8)
-$g.Dispose()
-$icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+# Icono de la bandeja: omnideck.ico (si falta, uno generado con "OD")
+$icon = $null
+$icoPath = Join-Path $root 'omnideck.ico'
+if (Test-Path $icoPath) {
+    try { $icon = New-Object System.Drawing.Icon($icoPath, [System.Windows.Forms.SystemInformation]::SmallIconSize) } catch { $icon = $null }
+}
+if (-not $icon) {
+    $bmp = New-Object System.Drawing.Bitmap 32, 32
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'
+    $g.TextRenderingHint = 'AntiAlias'
+    $g.Clear([System.Drawing.Color]::Transparent)
+    $g.FillEllipse((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 62, 174, 107))), 1, 1, 30, 30)
+    $font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $g.DrawString('OD', $font, [System.Drawing.Brushes]::White, 3, 8)
+    $g.Dispose()
+    $icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+}
 
 $ni = New-Object System.Windows.Forms.NotifyIcon
 $ni.Icon = $icon
-$tip = "StreamDeck - $url"
+$tip = "OmniDeck - $url"
 if ($tip.Length -gt 63) { $tip = $tip.Substring(0, 63) }
 $ni.Text = $tip
 $ni.Visible = $true
@@ -76,13 +86,20 @@ $ni.ContextMenuStrip = $menu
 
 $mDash.Add_Click({ Start-Process 'http://localhost:8000' })
 $ni.Add_DoubleClick({ Start-Process 'http://localhost:8000' })
-$mEdit.Add_Click({ Start-Process 'http://localhost:8000/editor' })
+$mEdit.Add_Click({
+    $editorBat = Join-Path $root 'editor.bat'
+    if (Test-Path $editorBat) {
+        Start-Process -FilePath $editorBat -WorkingDirectory $root
+    } else {
+        [System.Windows.Forms.MessageBox]::Show("No se encontro $editorBat", "OmniDeck") | Out-Null
+    }
+})
 $mLog.Add_Click({ if (Test-Path $logFile) { Start-Process notepad.exe $logFile } })
 $mRestart.Add_Click({
     Stop-Server
     Start-Sleep -Seconds 1
     Start-Server
-    $ni.ShowBalloonTip(2000, 'StreamDeck', 'Servidor reiniciado', [System.Windows.Forms.ToolTipIcon]::Info)
+    $ni.ShowBalloonTip(2000, 'OmniDeck', 'Servidor reiniciado', [System.Windows.Forms.ToolTipIcon]::Info)
 })
 $mExit.Add_Click({
     $ni.Visible = $false
@@ -91,17 +108,38 @@ $mExit.Add_Click({
     [System.Windows.Forms.Application]::Exit()
 })
 
-# --- Aviso de version nueva: le pregunta al servidor, que es quien mira GitHub ---
+# --- Aviso de version nueva ---
 $script:updUrl = $null
 $script:updNotified = $null
 $script:balloonUpd = $false
 
 function Start-Launcher { Start-Process wscript.exe -ArgumentList ('"' + (Join-Path $root 'lanzador.vbs') + '"') }
 
+# Devuelve: objeto {available, latest, url}  |  $null si no se pudo consultar (sin internet, limite de GitHub, etc.)
+# Primero le pregunta al servidor (/api/update: usa su cache y avisa tambien a los celulares);
+# si el servidor no contesta, consulta GitHub directamente.
 function Get-UpdateInfo($force) {
     $u = 'http://127.0.0.1:8000/api/update'
     if ($force) { $u += '?refresh=1' }
-    try { return Invoke-RestMethod $u -TimeoutSec 15 } catch { return $null }
+    try {
+        $r = Invoke-RestMethod $u -TimeoutSec 15
+        if ($r -and $r.ok -ne $false) { return $r }
+    } catch { }
+
+    try {
+        $local = [version]((Get-Content (Join-Path $root 'VERSION') -Raw).Trim().TrimStart('v'))
+    } catch { $local = [version]'0.0.0' }
+    try {
+        $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'omnideck-tray' } -TimeoutSec 6
+        $latest = [version]($r.tag_name.Trim().TrimStart('v'))
+        return [pscustomobject]@{ available = ($latest -gt $local); latest = [string]$latest; url = [string]$r.html_url }
+    } catch {
+        # 404 = el repositorio todavia no publico ninguna release: no hay nada que actualizar (no es un error de red)
+        if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) {
+            return [pscustomobject]@{ available = $false; latest = [string]$local; url = '' }
+        }
+        return $null
+    }
 }
 
 function Show-Update($r, $manual) {
@@ -112,13 +150,13 @@ function Show-Update($r, $manual) {
         if ($script:updNotified -ne $r.latest -or $manual) {
             $script:updNotified = $r.latest
             $script:balloonUpd = $true
-            $ni.ShowBalloonTip(6000, 'StreamDeck', "Hay una version nueva: $($r.latest). Clic aqui para actualizar.", [System.Windows.Forms.ToolTipIcon]::Info)
+            $ni.ShowBalloonTip(6000, 'OmniDeck', "Hay una version nueva: $($r.latest). Clic aqui para actualizar.", [System.Windows.Forms.ToolTipIcon]::Info)
         }
     }
     elseif ($manual) {
         $script:balloonUpd = $false
         if ($r) { $msg = 'Ya tenes la ultima version' } else { $msg = 'No se pudo buscar ahora (sin internet?)' }
-        $ni.ShowBalloonTip(3000, 'StreamDeck', $msg, [System.Windows.Forms.ToolTipIcon]::Info)
+        $ni.ShowBalloonTip(3000, 'OmniDeck', $msg, [System.Windows.Forms.ToolTipIcon]::Info)
     }
 }
 
@@ -128,7 +166,7 @@ $ni.Add_BalloonTipClicked({ if ($script:balloonUpd -and $script:updUrl) { Start-
 $ni.Add_BalloonTipClosed({ $script:balloonUpd = $false })
 
 $tFirst = New-Object System.Windows.Forms.Timer
-$tFirst.Interval = 45000
+$tFirst.Interval = 10000   # primer chequeo a los 10 s de abrir el programa
 $tFirst.Add_Tick({ $tFirst.Stop(); Show-Update (Get-UpdateInfo $false) $false })
 $tFirst.Start()
 $tLoop = New-Object System.Windows.Forms.Timer
@@ -136,5 +174,5 @@ $tLoop.Interval = 30 * 60 * 1000
 $tLoop.Add_Tick({ Show-Update (Get-UpdateInfo $false) $false })
 $tLoop.Start()
 
-$ni.ShowBalloonTip(3000, 'StreamDeck', "Servidor activo. En el celular: $url", [System.Windows.Forms.ToolTipIcon]::Info)
+$ni.ShowBalloonTip(3000, 'OmniDeck', "Servidor activo. En el celular: $url", [System.Windows.Forms.ToolTipIcon]::Info)
 [System.Windows.Forms.Application]::Run()

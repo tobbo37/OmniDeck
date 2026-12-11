@@ -49,15 +49,32 @@ BUILTIN_SPECS = [
     {"id": "sys_deafen", "label": "Ensordecer", "cmd": "mute", "color": "#2980b9"},
     # "append": si falta, se agrega al final (no corre de lugar los botones que ya tenés)
     {"id": "sys_free_ram", "label": "Liberar RAM", "cmd": "free_ram", "color": "#e67e22", "append": True},
-    {"id": "sys_eq", "label": "Ecualizador", "cmd": "open_eq", "color": "#8e44ad", "append": True},
+    # "locked": no se puede editar (nombre, acción ni ícono: el servidor los restaura), solo mover u ocultar
+    {"id": "sys_eq", "label": "Ecualizador", "cmd": "open_eq", "color": "#8e44ad", "append": True, "locked": True},
+    # "first": si falta, va al principio (así aparecía antes el Mixer fijo del deck). "atype": acción que no es "system"
+    {"id": "sys_mixer", "label": "Mixer", "atype": "open_mixer", "color": "#3EAE6B", "first": True, "locked": True},
 ]
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _spec_action(spec: dict) -> dict:
+    if spec.get("atype"):
+        return {"type": spec["atype"]}
+    return {"type": "system", "cmd": spec["cmd"]}
+
+
+def _spec_matches(b: dict, spec: dict) -> bool:
+    a = b["action"]
+    if spec.get("atype"):
+        return a.get("type") == spec["atype"]
+    return a.get("type") == "system" and a.get("cmd") == spec["cmd"]
 
 
 def normalize_buttons(buttons: list) -> list:
     """Limpia los campos nuevos y garantiza los botones predeterminados. "builtin" lo decide el servidor."""
     for b in buttons:
         b.pop("builtin", None)
+        b.pop("type", None)     # el tipo vive en b["action"]["type"]; un "type" suelto es basura de versiones viejas del editor
         b["enabled"] = b.get("enabled") is not False
         det = str(b.get("detect") or "").strip()[:120]
         if det:
@@ -69,19 +86,24 @@ def normalize_buttons(buttons: list) -> list:
             b.pop("accent", None)
     used: set = set()
     for pos, spec in enumerate(BUILTIN_SPECS):
-        found = next((b for b in buttons if id(b) not in used and b["action"].get("type") == "system"
-                      and b["action"].get("cmd") == spec["cmd"]), None)
+        found = next((b for b in buttons if id(b) not in used and _spec_matches(b, spec)), None)
         if found is None:
             ids = {b["id"] for b in buttons}
             new_id = spec["id"]
             while new_id in ids:
                 new_id += "_"
             found = {"id": new_id, "label": spec["label"], "icon": "", "color": spec["color"],
-                     "action": {"type": "system", "cmd": spec["cmd"]}, "enabled": True}
-            if spec.get("append"):
+                     "action": _spec_action(spec), "enabled": True}
+            if spec.get("first"):
+                buttons.insert(0, found)
+            elif spec.get("append"):
                 buttons.append(found)
             else:
                 buttons.insert(min(pos, len(buttons)), found)
+        if spec.get("locked"):                      # lo único editable: posición y visibilidad
+            found["label"] = spec["label"]
+            found["action"] = _spec_action(spec)
+            found["icon"] = ""
         found["builtin"] = True
         found.pop("detect", None)
         found.pop("accent", None)

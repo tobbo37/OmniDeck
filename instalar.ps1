@@ -38,7 +38,7 @@ try {
     $lhmDir = Join-Path $root 'LibreHardwareMonitor'
     $lhmExe = Join-Path $lhmDir 'LibreHardwareMonitor.exe'
     if (-not (Test-Path $lhmExe)) {
-        $r = Invoke-RestMethod 'https://api.github.com/repos/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest' -Headers @{ 'User-Agent' = 'streamdeck-installer' }
+        $r = Invoke-RestMethod 'https://api.github.com/repos/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest' -Headers @{ 'User-Agent' = 'omnideck-installer' }
         $a = $r.assets | Where-Object { $_.name -eq 'LibreHardwareMonitor.zip' } | Select-Object -First 1
         if (-not $a) { $a = $r.assets | Where-Object { $_.name -like '*.zip' } | Select-Object -First 1 }
         if (-not $a) { throw 'No encontre el zip de LibreHardwareMonitor en GitHub' }
@@ -101,28 +101,36 @@ try {
 
     # 4) Firewall (para que el celular pueda entrar)
     Step "Abriendo el puerto 8000 en redes privadas"
-    Remove-NetFirewallRule -DisplayName 'StreamDeck 8000' -ErrorAction SilentlyContinue
-    New-NetFirewallRule -DisplayName 'StreamDeck 8000' -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private, Domain | Out-Null
+    Remove-NetFirewallRule -DisplayName 'StreamDeck 8000' -ErrorAction SilentlyContinue   # nombre de versiones anteriores
+    Remove-NetFirewallRule -DisplayName 'OmniDeck 8000' -ErrorAction SilentlyContinue
+    New-NetFirewallRule -DisplayName 'OmniDeck 8000' -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private, Domain | Out-Null
 
-    # 4b) Accesos directos del editor (escritorio y menu Inicio)
-    Step "Creando accesos directos (StreamDeck y editor)"
+    # 4b) Accesos directos (escritorio y menu Inicio)
+    Step "Creando accesos directos (OmniDeck y OmniDeck Editor)"
+    $ico = Join-Path $root 'omnideck.ico'
     $ws = New-Object -ComObject WScript.Shell
     foreach ($dir in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {
-        $lnk = $ws.CreateShortcut((Join-Path $dir 'StreamDeck Editor.lnk'))
-        $lnk.TargetPath = Join-Path $root '.venv\Scripts\pythonw.exe'
-        $lnk.Arguments = '"' + (Join-Path $root 'editor.pyw') + '"'
-        $lnk.WorkingDirectory = $root
-        $lnk.IconLocation = (Join-Path $root 'app.ico')
-        $lnk.Description = 'Editor de botones de StreamDeck'
-        $lnk.Save()
+        # Accesos directos de versiones anteriores (cuando se llamaba StreamDeck)
+        Remove-Item (Join-Path $dir 'StreamDeck.lnk'), (Join-Path $dir 'StreamDeck Editor.lnk') -Force -ErrorAction SilentlyContinue
 
-        $main = $ws.CreateShortcut((Join-Path $dir 'StreamDeck.lnk'))
+        # OmniDeck: busca actualizaciones y arranca servidor + bandeja, sin ventana de consola
+        $main = $ws.CreateShortcut((Join-Path $dir 'OmniDeck.lnk'))
         $main.TargetPath = Join-Path $env:SystemRoot 'System32\wscript.exe'
         $main.Arguments = '"' + (Join-Path $root 'lanzador.vbs') + '"'
         $main.WorkingDirectory = $root
-        $main.IconLocation = (Join-Path $root 'app.ico')
-        $main.Description = 'Iniciar StreamDeck (busca actualizaciones y arranca todo)'
+        $main.IconLocation = $ico
+        $main.WindowStyle = 7
+        $main.Description = 'Iniciar OmniDeck (busca actualizaciones y arranca todo en segundo plano)'
         $main.Save()
+
+        # Editor de botones
+        $lnk = $ws.CreateShortcut((Join-Path $dir 'OmniDeck Editor.lnk'))
+        $lnk.TargetPath = Join-Path $root '.venv\Scripts\pythonw.exe'
+        $lnk.Arguments = '"' + (Join-Path $root 'editor_window.py') + '"'
+        $lnk.WorkingDirectory = $root
+        $lnk.IconLocation = $ico
+        $lnk.Description = 'Editor de botones de OmniDeck'
+        $lnk.Save()
     }
 
     # 4c) Fuente del dashboard (Sometype Mono)
@@ -134,17 +142,21 @@ try {
     $user = "$env:USERDOMAIN\$env:USERNAME"
     $trig = New-ScheduledTaskTrigger -AtLogOn -User $user
     $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
+    # Tareas de versiones anteriores (cuando se llamaba StreamDeck)
+    foreach ($old in 'StreamDeck - LibreHardwareMonitor', 'StreamDeck - Servidor') {
+        Unregister-ScheduledTask -TaskName $old -Confirm:$false -ErrorAction SilentlyContinue
+    }
     $a1 = New-ScheduledTaskAction -Execute $lhmExe -WorkingDirectory $lhmDir
-    Register-ScheduledTask -TaskName 'StreamDeck - LibreHardwareMonitor' -Action $a1 -Trigger $trig -Settings $set -RunLevel Highest -User $user -Force | Out-Null
+    Register-ScheduledTask -TaskName 'OmniDeck - LibreHardwareMonitor' -Action $a1 -Trigger $trig -Settings $set -RunLevel Highest -User $user -Force | Out-Null
     $a2 = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $root 'bandeja.ps1') + '"') -WorkingDirectory $root
-    Register-ScheduledTask -TaskName 'StreamDeck - Servidor' -Action $a2 -Trigger $trig -Settings $set -User $user -Force | Out-Null
+    Register-ScheduledTask -TaskName 'OmniDeck - Servidor' -Action $a2 -Trigger $trig -Settings $set -User $user -Force | Out-Null
 
     # 6) Arrancar ahora
     Step "Iniciando"
     # Si ya habia un servidor corriendo (reinstalacion), se cierra para no chocar en el puerto 8000
-    Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*uvicorn app.main:app*' -or $_.CommandLine -like '*comworker.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-    Start-ScheduledTask -TaskName 'StreamDeck - LibreHardwareMonitor'
-    Start-ScheduledTask -TaskName 'StreamDeck - Servidor'   # abre el icono de la bandeja y arranca el servidor
+    Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*bandeja.ps1*' -or $_.CommandLine -like '*uvicorn app.main:app*' -or $_.CommandLine -like '*comworker.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-ScheduledTask -TaskName 'OmniDeck - LibreHardwareMonitor'
+    Start-ScheduledTask -TaskName 'OmniDeck - Servidor'   # abre el icono de la bandeja y arranca el servidor
     $ok = $false
     for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
         Start-Sleep -Seconds 1
@@ -156,12 +168,14 @@ try {
 
     Write-Host ""
     if ($ok) { Write-Host "LISTO. El servidor esta funcionando." -ForegroundColor Green }
-    else { Write-Host "Instalado, pero el servidor no respondio aun. Ejecuta iniciar.bat para ver el error, o mira logs\servidor.log." -ForegroundColor Yellow }
+    else { Write-Host "Instalado, pero el servidor no respondio aun. Ejecuta depurar.bat para ver el error, o mira logs\servidor.log." -ForegroundColor Yellow }
     Write-Host "  En el celular abri:        http://${ip}:8000"
-    Write-Host "  Editor (solo en esta PC):  acceso directo StreamDeck Editor en el escritorio"
-    Write-Host "Todo arrancara solo y con un icono SD junto al reloj cada vez que inicies sesion en Windows."
-    Write-Host "Para cerrarlo: clic derecho en el icono SD > Salir   |   Registro: logs\servidor.log"
-    Write-Host "  Acceso directo StreamDeck en el escritorio: busca actualizaciones y arranca todo."
+    Write-Host ""
+    Write-Host "Para abrir OmniDeck: acceso directo OmniDeck en el escritorio (o abrir.bat en esta carpeta)." -ForegroundColor Cyan
+    Write-Host "  Busca actualizaciones y arranca todo en segundo plano, con un icono junto al reloj."
+    Write-Host "  Editor de botones (solo en esta PC): acceso directo OmniDeck Editor."
+    Write-Host "Tambien arranca solo cada vez que inicies sesion en Windows."
+    Write-Host "Para cerrarlo: clic derecho en el icono de la bandeja > Salir   |   Registro: logs\servidor.log"
     if ($apoNuevo) { Write-Host "IMPORTANTE: reinicia Windows para que Equalizer APO empiece a filtrar el audio." -ForegroundColor Yellow }
 }
 catch {

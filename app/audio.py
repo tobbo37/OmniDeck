@@ -28,6 +28,30 @@ if PYCAW_OK:
         except Exception:
             IMMDeviceEnumerator = None
 
+IAudioMeterInformation = None      # medidor de nivel (el mismo que mueve las barras del mezclador de Windows)
+if PYCAW_OK:
+    try:
+        from pycaw.pycaw import IAudioMeterInformation
+    except Exception:
+        try:
+            from pycaw.api.endpointvolume import IAudioMeterInformation
+        except Exception:
+            try:
+                from ctypes import HRESULT, POINTER, c_float, c_uint
+                from comtypes import COMMETHOD, GUID, IUnknown
+
+                class IAudioMeterInformation(IUnknown):          # definicion propia, igual a la de endpointvolume.h
+                    _iid_ = GUID("{C02216F6-8C67-4B5B-9D00-D008E73E0064}")
+                    _methods_ = (
+                        COMMETHOD([], HRESULT, "GetPeakValue", (["out"], POINTER(c_float), "pfPeak")),
+                        COMMETHOD([], HRESULT, "GetMeteringChannelCount", (["out"], POINTER(c_uint), "pnChannelCount")),
+                        COMMETHOD([], HRESULT, "GetChannelsPeakValues", (["in"], c_uint, "u32ChannelCount"),
+                                  (["in"], POINTER(c_float), "afPeakValues")),
+                        COMMETHOD([], HRESULT, "QueryHardwareSupport", (["out"], POINTER(c_uint), "pdwHardwareSupportMask")),
+                    )
+            except Exception:
+                IAudioMeterInformation = None
+
 log = logging.getLogger("audio")
 
 try:
@@ -613,6 +637,57 @@ def _toggle_app_mute(app_id: str) -> list[dict]:
     return _list_sessions()
 
 
+_METERS: dict = {"ids": (), "t": 0.0, "by": {}}    # medidores guardados entre llamadas: app -> [IAudioMeterInformation]
+_METER_REFRESH_S = 5.0
+
+
+@_with_com
+def _levels(ids: list) -> dict:
+    """Nivel (0..100) que emite ahora cada programa pedido, leido del medidor de SU sesion de Windows.
+    Guarda los medidores entre llamadas y solo vuelve a enumerar las sesiones cada ~5 s (o antes si falta
+    alguna app): asi se puede preguntar muchas veces por segundo sin acumular objetos COM."""
+    if IAudioMeterInformation is None:
+        return {"p": {}, "r": False}
+    want = tuple(sorted({str(i or "").lower() for i in (ids or []) if i}))
+    now = time.monotonic()
+    st = _METERS
+    missing = any(not st["by"].get(w) for w in want)
+    refreshed = False
+    if st["ids"] != want or now - st["t"] > _METER_REFRESH_S or (missing and now - st["t"] > 1.5):
+        names = {w: {w, w + ".exe"} for w in want}          # "MSEdge" tambien busca "msedge.exe"
+        by: dict = {w: [] for w in want}
+        try:
+            for s in AudioUtilities.GetAllSessions():
+                proc = getattr(s, "Process", None)
+                if proc is None:
+                    continue
+                try:
+                    exe = str(proc.name() or "").lower()
+                except Exception:
+                    continue
+                for w, ns in names.items():
+                    if exe in ns:
+                        try:
+                            by[w].append(s._ctl.QueryInterface(IAudioMeterInformation))
+                        except Exception:
+                            pass
+        except Exception:
+            log.exception("Error leyendo los medidores de audio")
+        st["ids"], st["t"], st["by"] = want, now, by
+        refreshed = True
+    peaks = {w: 0.0 for w in want}
+    for n in range(3):                                      # el medidor solo recuerda ~10 ms: varias lecturas, se queda el pico
+        if n:
+            time.sleep(0.012)
+        for w in want:
+            for m in st["by"].get(w, []):
+                try:
+                    peaks[w] = max(peaks[w], float(m.GetPeakValue()))
+                except Exception:
+                    st["t"] = 0.0                           # sesion vieja: la proxima vez se vuelve a enumerar
+    return {"p": {w: int(round(max(0.0, min(1.0, v)) * 100)) for w, v in peaks.items()}, "r": refreshed}
+
+
 async def get_state() -> dict | None:
     return await _run(_get_full_state)
 
@@ -652,6 +727,12 @@ async def cycle(flow: str, favorites: list):
 async def get_sessions() -> list[dict]:
     res = await _run(_list_sessions)
     return res or []
+
+
+async def get_levels(ids: list) -> dict:
+    """Nivel de sonido (0..100) de cada programa pedido; {} si el proceso de audio no respondio."""
+    res = await _run(_levels, list(ids))
+    return (res or {}).get("p", {}) if isinstance(res, dict) else {}
 
 
 async def set_app_volume(app_id: str, pct: int) -> list[dict]:

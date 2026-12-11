@@ -1,49 +1,47 @@
+# Al subir un tag "vX.Y.Z" arma OmniDeck.zip y lo publica como Release.
+# El zip NO incluye config.json ni eq.json (son de cada usuario).
+#
+# Para publicar una version nueva:
+#   1) Cambiar el numero en el archivo VERSION (ej. 1.3.1)
+#   2) git commit -am "v1.3.1" && git tag v1.3.1 && git push && git push --tags
 name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
 
 permissions:
   contents: write
 
 jobs:
   release:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verificar que VERSION coincide con la etiqueta
-        shell: pwsh
+      - name: Verificar que el tag coincide con VERSION
         run: |
-          $v = (Get-Content VERSION -Raw).Trim()
-          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "VERSION ($v) no coincide con la etiqueta $env:GITHUB_REF_NAME" }
+          TAG="${GITHUB_REF_NAME#v}"
+          VER="$(tr -d '\r\n ' < VERSION)"
+          if [ "$TAG" != "$VER" ]; then
+            echo "::error::El tag ($TAG) no coincide con el archivo VERSION ($VER)"
+            exit 1
+          fi
 
-      - name: Verificar que estan los archivos imprescindibles
-        shell: pwsh
+      - name: Armar OmniDeck.zip
         run: |
-          $req = 'app', 'static', 'requirements.txt', 'VERSION', 'app.ico',
-                 'instalar.bat', 'instalar.ps1', 'iniciar.bat', 'iniciar-oculto.vbs', 'detener.bat',
-                 'bandeja.bat', 'bandeja.ps1', 'lanzador.ps1', 'lanzador.vbs', 'editor.pyw',
-                 'fuente.ps1', 'fuente.bat'
-          $falta = $req | Where-Object { -not (Test-Path $_) }
-          if ($falta) { throw "Faltan en el repositorio: $($falta -join ', ')" }
+          mkdir -p dist/OmniDeck
+          git archive HEAD | tar -x -C dist/OmniDeck
+          for f in config.json eq.json; do
+            if [ -e "dist/OmniDeck/$f" ]; then
+              echo "::error::$f esta en el repositorio y no debe ir en el zip (datos personales)"
+              exit 1
+            fi
+          done
+          cd dist && zip -r ../OmniDeck.zip OmniDeck
 
-      - name: Armar zip
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory StreamDeck | Out-Null
-          $items = 'app', 'static', 'scripts', 'requirements.txt', 'VERSION', 'app.ico',
-                   'instalar.bat', 'instalar.ps1', 'iniciar.bat', 'iniciar-oculto.vbs', 'detener.bat',
-                   'bandeja.bat', 'bandeja.ps1', 'lanzador.ps1', 'lanzador.vbs', 'editor.pyw',
-                   'fuente.ps1', 'fuente.bat', 'README.md', 'LEEME.txt'
-          foreach ($i in $items) {
-            if (Test-Path $i) { Copy-Item $i StreamDeck -Recurse }
-          }
-          Compress-Archive -Path StreamDeck -DestinationPath StreamDeck.zip
-
-      - uses: softprops/action-gh-release@v2
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
         with:
-          files: StreamDeck.zip
+          files: OmniDeck.zip
           generate_release_notes: true

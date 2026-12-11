@@ -1,4 +1,4 @@
-# Lanzador de StreamDeck: busca actualizaciones (con barra de progreso), las instala si el usuario acepta
+# Lanzador de OmniDeck: busca actualizaciones (con barra de progreso), las instala si el usuario acepta
 # (descarga el zip de la release y reemplaza SOLO los archivos que cambiaron) y deja todo funcionando.
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -6,9 +6,9 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
 # ================= CONFIGURACION =================
-$Repo = 'tobbo37/OmniDeck'         # <-- CAMBIAR: tu usuario y repositorio de GitHub (ej. 'tobia/streamdeck')
-$AssetName = 'StreamDeck.zip'   # nombre del zip que sube el workflow a cada release
-$AbrirDashboard = $true         # abrir http://localhost:8000 al terminar de arrancar
+$Repo = 'tobbo37/OmniDeck'      # usuario/repositorio de GitHub (el mismo que en bandeja.ps1)
+$AssetName = 'OmniDeck.zip'   # nombre del zip que sube el workflow a cada release
+$AbrirDashboard = $false        # $true = abrir http://localhost:8000 en el navegador al terminar de arrancar
 # Lo que NUNCA se toca al actualizar (datos y carpetas del usuario)
 $Protegidos = @('config.json', 'config.bad', 'config.tmp', 'eq.json', '.venv', 'LibreHardwareMonitor',
                 'logs', '.backup', 'static\icons', 'scripts')
@@ -19,18 +19,18 @@ Set-Location $root
 
 # Una sola copia a la vez
 $created = $false
-$mutex = New-Object System.Threading.Mutex($true, 'StreamDeckLanzador', [ref]$created)
+$mutex = New-Object System.Threading.Mutex($true, 'OmniDeckLanzador', [ref]$created)
 if (-not $created) { exit }
 
 # ---------------- Ventana con barra de progreso ----------------
 $form = New-Object System.Windows.Forms.Form
-$form.Text = 'StreamDeck'
+$form.Text = 'OmniDeck'
 $form.ClientSize = New-Object System.Drawing.Size(420, 96)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
 $form.ControlBox = $false
 $form.TopMost = $true
-$icoPath = Join-Path $root 'app.ico'
+$icoPath = Join-Path $root 'omnideck.ico'
 if (Test-Path $icoPath) { try { $form.Icon = New-Object System.Drawing.Icon($icoPath) } catch { } }
 
 $lbl = New-Object System.Windows.Forms.Label
@@ -65,7 +65,7 @@ function Test-Server {
 
 function Test-Tray {
     $m = $null
-    try { if ([System.Threading.Mutex]::TryOpenExisting('StreamDeckBandeja', [ref]$m)) { $m.Dispose(); return $true } } catch { }
+    try { if ([System.Threading.Mutex]::TryOpenExisting('OmniDeckBandeja', [ref]$m)) { $m.Dispose(); return $true } } catch { }
     return $false
 }
 
@@ -114,7 +114,7 @@ function Get-LocalVersion {
 
 function Get-Latest {
     try {
-        $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'streamdeck-launcher' } -TimeoutSec 8
+        $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'omnideck-launcher' } -TimeoutSec 8
         $v = [version]($r.tag_name.Trim().TrimStart('v'))
         $asset = $r.assets | Where-Object { $_.name -eq $AssetName } | Select-Object -First 1
         if (-not $asset) { return $null }
@@ -131,7 +131,7 @@ function Get-Latest {
 # ---------------- Descarga con barra de progreso ----------------
 function Save-WithProgress([string]$url, [string]$dest, [long]$total) {
     $req = [System.Net.HttpWebRequest]::Create($url)
-    $req.UserAgent = 'streamdeck-launcher'
+    $req.UserAgent = 'omnideck-launcher'
     $req.AllowAutoRedirect = $true
     $req.Timeout = 20000
     $resp = $req.GetResponse()
@@ -164,7 +164,7 @@ function Test-Protected([string]$rel) {
 
 # ---------------- Instalar la actualizacion (solo archivos distintos) ----------------
 function Install-Update($info, $localVer) {
-    $tmp = Join-Path $env:TEMP ('streamdeck-upd-' + [guid]::NewGuid().ToString('N'))
+    $tmp = Join-Path $env:TEMP ('omnideck-upd-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory $tmp | Out-Null
     try {
         $zip = Join-Path $tmp $AssetName
@@ -180,7 +180,7 @@ function Install-Update($info, $localVer) {
         Set-Status 'Descomprimiendo...'
         $ext = Join-Path $tmp 'x'
         Expand-Archive $zip -DestinationPath $ext -Force
-        $src = Join-Path $ext 'StreamDeck'
+        $src = Join-Path $ext 'OmniDeck'
         if (-not (Test-Path $src)) { $src = $ext }
 
         Set-Status 'Comparando con tus archivos...'
@@ -247,7 +247,7 @@ try {
     if ($Repo -ne 'USUARIO/REPO') { $info = Get-Latest }
 
     if ($info -and $info.Version -gt $local) {
-        $msg = "Hay una version nueva de StreamDeck: $($info.Version)`r`nTenes la $local."
+        $msg = "Hay una version nueva de OmniDeck: $($info.Version)`r`nTenes la $local."
         $notes = $info.Notes.Trim()
         if ($notes) {
             if ($notes.Length -gt 500) { $notes = $notes.Substring(0, 500) + '...' }
@@ -255,16 +255,16 @@ try {
         }
         $msg += "`r`n`r`nQueres descargarla e instalarla ahora? (Tu configuracion y tus botones no se tocan.)"
         $form.TopMost = $false
-        $ans = [System.Windows.Forms.MessageBox]::Show($form, $msg, 'StreamDeck - Actualizacion', 'YesNo', 'Question')
+        $ans = [System.Windows.Forms.MessageBox]::Show($form, $msg, 'OmniDeck - Actualizacion', 'YesNo', 'Question')
         $form.TopMost = $true
         if ($ans -eq 'Yes') {
             try {
                 $n = Install-Update $info $local
                 if ($n -gt 0) {
-                    [System.Windows.Forms.MessageBox]::Show($form, "Actualizado a la version $($info.Version) ($n archivos).", 'StreamDeck', 'OK', 'Information') | Out-Null
+                    [System.Windows.Forms.MessageBox]::Show($form, "Actualizado a la version $($info.Version) ($n archivos).", 'OmniDeck', 'OK', 'Information') | Out-Null
                 }
             } catch {
-                [System.Windows.Forms.MessageBox]::Show($form, "No se pudo actualizar: $($_.Exception.Message)`r`nSe conserva tu version actual.", 'StreamDeck', 'OK', 'Warning') | Out-Null
+                [System.Windows.Forms.MessageBox]::Show($form, "No se pudo actualizar: $($_.Exception.Message)`r`nSe conserva tu version actual.", 'OmniDeck', 'OK', 'Warning') | Out-Null
             }
         }
     }
@@ -272,7 +272,7 @@ try {
     Set-Status 'Comprobando componentes...'
     if (-not (Test-Deps)) { Install-Deps }
 
-    Set-Status 'Iniciando StreamDeck...'
+    Set-Status 'Iniciando OmniDeck...'
     if (Test-Tray) {
         # Ya esta la bandeja: le damos unos segundos por si el servidor recien esta arrancando
         for ($i = 0; $i -lt 12 -and -not (Test-Server); $i++) { Wait-UI 500 }
@@ -287,11 +287,11 @@ try {
         if ($AbrirDashboard) { Start-Process 'http://localhost:8000' }
     } else {
         $form.TopMost = $false
-        [System.Windows.Forms.MessageBox]::Show($form, "El servidor no respondio. Mira logs\servidor.log o ejecuta iniciar.bat para ver el error.", 'StreamDeck', 'OK', 'Warning') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show($form, "El servidor no respondio. Mira logs\servidor.log o ejecuta depurar.bat para ver el error.", 'OmniDeck', 'OK', 'Warning') | Out-Null
     }
 }
 catch {
-    [System.Windows.Forms.MessageBox]::Show("Error: $($_.Exception.Message)", 'StreamDeck', 'OK', 'Error') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("Error: $($_.Exception.Message)", 'OmniDeck', 'OK', 'Error') | Out-Null
 }
 finally {
     try { $form.Close() } catch { }

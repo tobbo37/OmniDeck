@@ -15,7 +15,7 @@ API = f"https://api.github.com/repos/{REPO}/releases/latest"
 PRIMERA_ESPERA_S = 20      # espera tras arrancar el servidor antes de la primera consulta
 INTERVALO_S = 6 * 3600     # cada cuanto vuelve a consultar GitHub
 
-state = {"current": "0.0.0", "latest": None, "available": False, "url": None, "checked": None}
+state = {"current": "0.0.0", "latest": None, "available": False, "url": None, "checked": None, "ok": None}
 
 
 def _read_version() -> str:
@@ -47,10 +47,16 @@ async def check() -> dict:
                 url=d.get("html_url"),
                 available=bool(latest) and _key(latest) > _key(state["current"]),
                 checked=time.time(),
+                ok=True,
             )
+        elif r.status_code == 404:
+            # El repositorio todavia no publico ninguna release: no hay nada que actualizar (no es un error)
+            state.update(latest=None, url=None, available=False, checked=time.time(), ok=True)
         else:
+            state["ok"] = False
             log.info("GitHub respondio %s al buscar actualizaciones", r.status_code)
     except Exception as e:
+        state["ok"] = False      # sin internet, DNS, limite de GitHub, etc.
         log.info("No se pudo buscar actualizaciones: %s", e)
     return state
 

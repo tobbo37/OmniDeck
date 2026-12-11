@@ -2,6 +2,7 @@
 
 Captura el audio de salida con WASAPI loopback (librería opcional: pip install PyAudioWPatch; numpy ya se usa),
 lo pasa por una FFT y lo junta en BANDS barras (graves a la izquierda, agudos a la derecha).
+Responde rapido: lee el audio en bloques chicos (HOP) y calcula la FFT en cada bloque.
 Solo captura mientras algún celular tiene abierto el mixer (ver ping()). Sin PyAudioWPatch, available() es False
 y el celular muestra una animación decorativa en lugar del espectro real.
 
@@ -17,9 +18,10 @@ except Exception:  # noqa: BLE001
 
 log = logging.getLogger("spectrum")
 
-BANDS = 24
+BANDS = 32
 FMIN, FMAX = 40.0, 16000.0
 FFT_N = 2048
+HOP = 512                              # frames por bloque de captura (~11 ms a 48 kHz): menos retraso
 DB_FLOOR, DB_TOP = -72.0, -14.0       # rango de decibeles que se dibuja de 0 a 100
 KEEPALIVE_S = 6.0                      # sin avisos del celular durante este tiempo, se apaga la captura
 
@@ -45,27 +47,42 @@ def available() -> bool:
     return _pa_ok
 
 
+_plans: dict = {}
+
+
+def _plan(rate: int):
+    """Indices de las bandas, ventana y compensacion de agudos: se calculan una vez por frecuencia de muestreo."""
+    p = _plans.get(rate)
+    if p is None:
+        freqs = np.fft.rfftfreq(FFT_N, 1.0 / rate)
+        edges = np.geomspace(FMIN, min(FMAX, rate / 2.0 - 1), BANDS + 1)
+        slices = []
+        for i in range(BANDS):
+            lo = int(np.searchsorted(freqs, edges[i], side="left"))
+            hi = int(np.searchsorted(freqs, edges[i + 1], side="left"))
+            if hi <= lo:                                    # banda mas fina que la resolucion: la bin mas cercana
+                c = int(np.argmin(np.abs(freqs - (edges[i] + edges[i + 1]) / 2)))
+                lo, hi = c, c + 1
+            slices.append((lo, hi))
+        # +3 dB por banda de octava hacia arriba: compensa la caida natural de la musica hacia agudos
+        tilt = np.array([3.0 * (i / BANDS) * 4 for i in range(BANDS)], dtype=np.float64)
+        p = (slices, tilt, np.hanning(FFT_N).astype(np.float32))
+        _plans[rate] = p
+    return p
+
+
 def bands_from_samples(samples, rate: int) -> list[int]:
-    """samples: mono float32 en [-1, 1] (se usan las últimas FFT_N). Devuelve BANDS enteros 0..100."""
+    """samples: mono float32 en [-1, 1] (se usan las ultimas FFT_N). Devuelve BANDS enteros 0..100."""
+    slices, tilt, window = _plan(rate)
     x = np.asarray(samples, dtype=np.float32)
     if x.size < FFT_N:
         x = np.concatenate([np.zeros(FFT_N - x.size, dtype=np.float32), x])
-    x = x[-FFT_N:] * np.hanning(FFT_N).astype(np.float32)
+    x = x[-FFT_N:] * window
     mag = np.abs(np.fft.rfft(x)) / (FFT_N / 4.0)          # una senoidal de amplitud 1 da ~1.0
-    freqs = np.fft.rfftfreq(FFT_N, 1.0 / rate)
-    edges = np.geomspace(FMIN, min(FMAX, rate / 2.0 - 1), BANDS + 1)
-    out = []
-    for i in range(BANDS):
-        sel = (freqs >= edges[i]) & (freqs < edges[i + 1])
-        if not sel.any():                                   # banda más fina que la resolución: la bin más cercana
-            sel = np.zeros_like(freqs, dtype=bool)
-            sel[int(np.argmin(np.abs(freqs - (edges[i] + edges[i + 1]) / 2)))] = True
-        level = float(mag[sel].max())
-        db = 20.0 * np.log10(level + 1e-9)
-        # +3 dB por banda de octava hacia arriba: compensa la caída natural de la música hacia agudos
-        db += 3.0 * (i / BANDS) * 4
-        out.append(int(round(max(0.0, min(1.0, (db - DB_FLOOR) / (DB_TOP - DB_FLOOR))) * 100)))
-    return out
+    levels = np.array([mag[lo:hi].max() for lo, hi in slices], dtype=np.float64)
+    db = 20.0 * np.log10(levels + 1e-9) + tilt
+    vals = np.clip((db - DB_FLOOR) / (DB_TOP - DB_FLOOR), 0.0, 1.0) * 100.0
+    return [int(round(v)) for v in vals]
 
 
 def _capture_loop() -> None:
@@ -97,7 +114,7 @@ def _capture_loop() -> None:
                 _latest, _latest_ts = b, time.monotonic()
             return (None, pa.paContinue)
 
-        stream = p.open(format=pa.paInt16, channels=ch, rate=rate, frames_per_buffer=1024, input=True,
+        stream = p.open(format=pa.paInt16, channels=ch, rate=rate, frames_per_buffer=HOP, input=True,
                         input_device_index=dev["index"], stream_callback=cb)
         _err = ""
         log.info("Espectro: capturando %s (%d Hz, %d canales)", dev["name"], rate, ch)

@@ -1,4 +1,4 @@
-' Abre el lanzador de StreamDeck sin mostrar ventana de consola (lo usa el acceso directo del escritorio)
+' Abre el lanzador de OmniDeck sin mostrar ventana de consola (lo usa el acceso directo del escritorio)
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
 dir = fso.GetParentFolderName(WScript.ScriptFullName)

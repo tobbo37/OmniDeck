@@ -1,9 +1,14 @@
-# StreamDeck Dashboard
-Panel de control para el celular (volumen, multimedia, telemetria, botones).
+OmniDeck - Panel de control para el celular (volumen, multimedia, telemetria, botones)
 
-## Instalacion
-1. Descarga StreamDeck.zip desde Releases y descomprimilo.
+INSTALAR
+1. Descarga OmniDeck.zip desde Releases y descomprimilo (todo, en una carpeta fija).
 2. Doble clic en instalar.bat (acepta el permiso de administrador).
 3. En el celular abri la direccion que aparece al final (http://IP:8000).
 
-Editor de botones (solo en la PC): http://localhost:8000/editor
+USO DIARIO
+- Acceso directo "OmniDeck" del escritorio  (o abrir.bat en la carpeta).
+  Busca actualizaciones y arranca todo en segundo plano, con un icono junto al reloj.
+  Tambien arranca solo al iniciar sesion en Windows.
+- Editor de botones (solo en la PC): acceso directo "OmniDeck Editor", o editor.bat.
+- Para cerrar: clic derecho en el icono de la bandeja > Salir  (o detener.bat).
+- Si algo falla: depurar.bat muestra los errores; el registro esta en logs\servidor.log.
