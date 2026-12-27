@@ -1329,6 +1329,14 @@
             gap: 1px;
         }
 
+        .app-ico {
+            width: 24px;
+            height: 24px;
+            flex: none;
+            object-fit: contain;
+            border-radius: 5px;
+        }
+
         .app-txt .app-name {
             font-size: 13px;
             font-weight: 800;
@@ -3051,6 +3059,245 @@
         }
 
         /* la gráfica gana algo de ancho sin quedar enorme */
+
+        /* ===== Perfiles, carpetas y estilo de botones ===== */
+        .deck-viewport {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .deck-surface {
+            height: auto;
+            flex: 1 1 auto;
+        }
+
+        .deck-head {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 30px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--ink);
+        }
+
+        .deck-head.hidden {
+            display: none;
+        }
+
+        .deck-head select,
+        .deck-head .back {
+            height: 30px;
+            border: 2px solid var(--line);
+            border-radius: 7px;
+            background: var(--tile);
+            color: var(--ink);
+            font: inherit;
+            padding: 0 10px;
+            box-shadow: var(--shadow);
+        }
+
+        .deck-head select {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .deck-head .back {
+            flex: none;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .deck-head .trail {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .deck-surface.in-folder {
+            border-color: #3EAE6B;
+            box-shadow: inset 0 0 0 2px rgba(62, 174, 107, 0.45), var(--shadow);
+        }
+
+        .key-btn.key-folder::after {
+            content: "";
+            position: absolute;
+            right: 5px;
+            top: 5px;
+            width: 11px;
+            height: 8px;
+            border-radius: 2px 4px 2px 2px;
+            background: var(--acc, #3EAE6B);
+            opacity: 0.95;
+            pointer-events: none;
+        }
+
+        .key-btn.key-fill {
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .key-btn.key-fill .key-icon {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: inherit;
+        }
+
+        .key-caption.cap-top {
+            order: -1;
+        }
+
+        .key-caption.cap-center {
+            position: absolute;
+            left: 3px;
+            right: 3px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1;
+        }
+
+        .key-caption.cap-hide {
+            display: none;
+        }
+
+        .key-btn.key-fill .key-caption {
+            position: absolute;
+            left: 3px;
+            right: 3px;
+            z-index: 1;
+            color: #fff;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.75);
+        }
+
+        .key-btn.key-fill .key-caption.cap-top {
+            top: 4px;
+        }
+
+        .key-btn.key-fill .key-caption.cap-bottom {
+            bottom: 4px;
+        }
+
+        /* ===== Selector de perfiles: burbuja arriba a la derecha + abanico de círculos ===== */
+        .prof-fab {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 40px;
+            height: 40px;
+            z-index: 70;
+            transition: left 0.2s cubic-bezier(0.2, 0.9, 0.3, 1), top 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+        }
+
+        .prof-fab.dragging {
+            transition: none;
+        }
+
+        .prof-fab.dragging .pf-btn {
+            transform: scale(1.12);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+        }
+
+        .prof-fab.hidden {
+            display: none;
+        }
+
+        .pf-back {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            display: none;
+        }
+
+        .prof-fab.open .pf-back {
+            display: block;
+        }
+
+        .pf-btn,
+        .pf-item {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border-radius: 50%;
+            border: 2px solid var(--line, #3a4656);
+            background: var(--tile, #1d2733);
+            color: var(--ink, #e8eef6);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            font: inherit;
+            font-size: 16px;
+            font-weight: 800;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .pf-btn {
+            border-color: #3EAE6B;
+            z-index: 2;
+            touch-action: none;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .pf-item {
+            transform: translate(0, 0) scale(0.3);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), opacity 0.15s;
+        }
+
+        .prof-fab.open .pf-item {
+            transform: translate(var(--dx), var(--dy)) scale(1);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .pf-item.act {
+            border-color: #3EAE6B;
+            box-shadow: 0 0 0 3px rgba(62, 174, 107, 0.4), 0 3px 10px rgba(0, 0, 0, 0.35);
+        }
+
+        .pf-av {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            place-items: center;
+        }
+
+        .pf-av img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+        }
+
+        .pf-av .key-ic-wrap {
+            display: grid;
+            place-items: center;
+            width: 58%;
+            height: 58%;
+        }
+
+        .pf-av .key-ic {
+            width: 100%;
+            height: 100%;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
     </style>
 </head>
 
@@ -3086,6 +3333,8 @@
                 <div id="devList" class="out-list"></div>
             </div>
         </div>
+
+        <div id="profFab" class="prof-fab hidden"></div>
 
         <div id="editBar" class="edit-bar hidden nosel">
             <div class="eb-name"><span id="ebName">Tocá una sección</span><span class="eb-tip">✕ rojo = ocultar · +
@@ -3278,6 +3527,7 @@
             </div>
             <div class="wid" data-w="deck">
                 <div class="deck-viewport">
+                    <div id="deckHead" class="deck-head hidden"></div>
                     <main id="deckGrid" class="deck-surface"></main>
                 </div>
                 <span class="wid-badge">✕</span>
@@ -3981,7 +4231,7 @@
                     if (selIsSpotify()) fetchOnceSpotify();
                 }
                 var key = JSON.stringify(items.map(function (i) {
-                    return [i.id, i.name, !!i.active, !!i.muted, i.media ? (i.media.playing ? 1 : 0) : -
+                    return [i.id, i.name, i.icon || "", !!i.active, !!i.muted, i.media ? (i.media.playing ? 1 : 0) : -
                         1, i.volume == null ? 1 : 0
                     ];
                 })) + "|" + selAppId;
@@ -4010,6 +4260,16 @@
                     txt.appendChild(nm);
                     txt.appendChild(sub);
                     sel.appendChild(dot);
+                    if (it.icon) {
+                        var ico = document.createElement("img");
+                        ico.className = "app-ico";
+                        ico.alt = "";
+                        ico.src = it.icon;
+                        ico.onerror = function () {
+                            ico.remove();
+                        };
+                        sel.appendChild(ico);
+                    }
                     sel.appendChild(txt);
                     sel.onclick = function () {
                         selectApp(it.id, it.name);
@@ -4807,7 +5067,20 @@
                 bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
                 eq: '<path d="M5 20V10M12 20V4M19 20V13"/><circle cx="5" cy="8" r="2.4" fill="#fff"/><circle cx="12" cy="7" r="2.4" fill="#fff"/><circle cx="19" cy="11" r="2.4" fill="#fff"/>',
                 ram: '<rect x="2.5" y="7" width="19" height="9" rx="1.5"/><path d="M6 16v2.5M10 16v2.5M14 16v2.5M18 16v2.5M6.5 10.5h3M11 10.5h3M15.5 10.5h2"/>',
-                plus: '<circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/>'
+                plus: '<circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/>',
+                folder: '<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+                scene: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5l5 2.5-5 2.5z"/>',
+                rec: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6" fill="#E5484D" stroke="none"/>',
+                stream: '<circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.5 4.5a10.6 10.6 0 0 0 0 15M19.5 4.5a10.6 10.6 0 0 1 0 15"/>',
+                replay: '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4.5h4.5"/><path d="M10.5 9.5l4 2.5-4 2.5z"/>'
+            };
+
+            // Tipografias del texto de los botones (salen de las fuentes del celular, por eso son pocas y con alternativas)
+            var FONT_STACKS = {
+                serif: '"Noto Serif", Georgia, "Times New Roman", serif',
+                mono: 'ui-monospace, "Droid Sans Mono", "Roboto Mono", Consolas, monospace',
+                condensed: '"Roboto Condensed", "sans-serif-condensed", "Arial Narrow", sans-serif',
+                display: 'Impact, "sans-serif-black", "Arial Black", sans-serif'
             };
 
             function iconKindFor(b) {
@@ -4825,6 +5098,15 @@
                     if (c.indexOf("media") === 0) return "media";
                     return "bolt";
                 }
+                if (t === "folder") return "folder";
+                if (t === "obs") return ({
+                    scene: "scene",
+                    record_toggle: "rec",
+                    stream_toggle: "stream",
+                    mute_toggle: "micoff",
+                    replay_save: "replay",
+                    replay_toggle: "replay"
+                })[c] || "scene";
                 if (t === "launch") return "app";
                 if (t === "url") return "globe";
                 if (t === "hotkey") return "keyboard";
@@ -5044,6 +5326,37 @@
                 img.src = src;
             }
 
+            // ---------- OBS: estado que manda el servidor (escena actual, grabando, transmitiendo, fuentes silenciadas) ----------
+            var obsState = {};
+
+            function obsKeyFor(act) {
+                var c = act.cmd;
+                if (c === "scene") return "scene:" + (act.scene || "");
+                if (c === "record_toggle") return "record";
+                if (c === "stream_toggle") return "stream";
+                if (c === "replay_toggle") return "replay";
+                if (c === "mute_toggle") return "mute:" + (act.input || "");
+                return "";
+            }
+
+            function obsActive(key) {
+                if (!key || !obsState || !obsState.connected) return false;
+                if (key === "record") return !!obsState.recording;
+                if (key === "stream") return !!obsState.streaming;
+                if (key === "replay") return !!obsState.replay;
+                if (key.indexOf("scene:") === 0) return obsState.scene === key.slice(6);
+                if (key.indexOf("mute:") === 0) return !!(obsState.muted && obsState.muted[key.slice(5)]);
+                return false;
+            }
+
+            // Teclas "mantenidas" con el dedo: se sueltan si la pantalla se apaga o se redibuja el deck
+            var holdUps = [];
+            document.addEventListener("visibilitychange", function () {
+                if (document.hidden) holdUps.forEach(function (f) {
+                    f();
+                });
+            });
+
             function applyButtonStates() {
                 var els = document.querySelectorAll("#deckGrid .key-btn[data-k]");
                 for (var i = 0; i < els.length; i++) {
@@ -5053,12 +5366,14 @@
                     if (k === "mic") on = muteState.mic;
                     else if (k === "deafen") on = muteState.deafen;
                     else if (k === "run") on = !!runningOn[el.getAttribute("data-id")];
+                    else if (k === "obs") on = obsActive(el.getAttribute("data-obs"));
                     el.classList.toggle("on", on);
                 }
             }
 
             function stateKindFor(b, sp) {
                 var act = b.action && typeof b.action === "object" ? b.action : {};
+                if (act.type === "obs") return "obs";
                 if (act.type === "system" && act.cmd === "mic_mute") return "mic";
                 if (act.type === "system" && act.cmd === "mute") return "deafen";
                 if (sp || act.type === "open_spotify" || act.cmd === "open_spotify" || act.type === "launch" || b
@@ -5067,6 +5382,7 @@
             }
 
             function buildDeckButton(b, forceStyle) {
+                var act = b.action && typeof b.action === "object" ? b.action : {};
                 var sp = forceStyle === "spotify" || isSpotifyButton(b);
                 var mx = !sp && (forceStyle === "mixer" || isMixerButton(b));
                 var eqb = !sp && !mx && isEqButton(b);
@@ -5076,15 +5392,23 @@
                 btn.setAttribute("data-id", b.id || "");
                 var sk = mx ? "" : stateKindFor(b, sp);
                 if (sk) btn.setAttribute("data-k", sk);
+                if (act.type === "obs") btn.setAttribute("data-obs", obsKeyFor(act));
+                if (act.type === "folder") btn.classList.add("key-folder");
                 var accent = (sk === "mic" || sk === "deafen") ? "#D64B4B" :
                     (validHex(b.accent) ? b.accent : (sp ? "#3FBF63" : "#3EAE6B"));
                 setAccent(btn, accent);
-                if (!sp && !mx && sk !== "mic" && sk !== "deafen" && !validHex(b.accent) && b.icon) {
+                if (act.type === "obs" && !validHex(b.accent)) setAccent(btn, "#7C5CFF");
+                if (!sp && !mx && sk !== "mic" && sk !== "deafen" && !validHex(b.accent) && b.icon && b.icon.indexOf("builtin:") !== 0) {
                     dominantColor(b.icon, function (c) {
                         if (c) setAccent(btn, c);
                     });
                 }
                 btn.onclick = function () {
+                    if (act.type === "folder") {
+                        openFolder(b.id);
+                        return;
+                    }
+                    if (act.type === "hotkey" && act.mode === "toggle") btn.classList.toggle("on");
                     if (sk === "mic") {
                         muteState.mic = !muteState.mic;
                         applyButtonStates();
@@ -5111,19 +5435,64 @@
                     }
                 };
 
-                if (b.icon) {
+                // Atajo en modo "mantener apretado": la tecla se aprieta al bajar el dedo y se suelta al levantarlo
+                if (act.type === "hotkey" && act.mode === "hold") {
+                    btn.onclick = null;
+                    var down = false;
+                    var hdown = function (e) {
+                        if (down) return;
+                        down = true;
+                        btn.classList.add("press");
+                        wsSend({
+                            type: "action_down",
+                            id: b.id || ""
+                        });
+                        try {
+                            btn.setPointerCapture(e.pointerId);
+                        } catch (err) {}
+                    };
+                    var hup = function () {
+                        if (!down) return;
+                        down = false;
+                        btn.classList.remove("press");
+                        wsSend({
+                            type: "action_up",
+                            id: b.id || ""
+                        });
+                    };
+                    btn.addEventListener("pointerdown", hdown);
+                    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (ev) {
+                        btn.addEventListener(ev, hup);
+                    });
+                    btn.addEventListener("contextmenu", function (e) {
+                        e.preventDefault();
+                    });
+                    holdUps.push(hup);
+                }
+
+                var ts = b.text && typeof b.text === "object" ? b.text : {};
+                if (b.icon && b.icon.indexOf("builtin:") === 0) {
+                    btn.appendChild(keyIconEl(b.icon.slice(8)));                // ícono que ya trae el deck (micrófono, auriculares…)
+                } else if (b.icon) {
+                    if (b.fit === "fill") btn.classList.add("key-fill");        // el icono ocupa todo el boton
                     var icon = document.createElement("img");
                     icon.className = "key-icon";
-                    icon.src = b.icon;
+                    icon.src = b.icon;                                         // puede ser un GIF animado
                     icon.alt = "";
                     btn.appendChild(icon);
                 } else {
-                    btn.appendChild(keyIconEl(sp ? "spotify" : (mx ? "sliders" : iconKindFor(b))));
+                    btn.appendChild(keyIconEl(sp ? "spotify" : (mx ? "sliders" : (act.type === "folder" ? "folder" : iconKindFor(b)))));
                 }
 
                 var lbl = document.createElement("span");
-                lbl.className = "key-caption";
+                lbl.className = "key-caption " + (ts.pos === "top" ? "cap-top" : (ts.pos === "center" ? "cap-center" : "cap-bottom")) +
+                    (ts.show === false ? " cap-hide" : "");
                 lbl.textContent = b.label || b.id || "Botón";
+                if (typeof ts.size === "number" && ts.size >= 6 && ts.size <= 40) lbl.style.fontSize = ts.size + "px";
+                if (validHex(ts.color)) lbl.style.color = ts.color;
+                if (ts.font && FONT_STACKS[ts.font]) lbl.style.fontFamily = FONT_STACKS[ts.font];
+                if (ts.bold) lbl.style.fontWeight = "800";
+                if (ts.italic) lbl.style.fontStyle = "italic";
                 btn.appendChild(lbl);
                 return btn;
             }
@@ -6587,24 +6956,385 @@
                 });
             })();
 
+            var lastCfg = null,
+                deckPath = [],
+                lastProfile = null;
+
+            // Lista de botones que se ve ahora: la del perfil activo y, si se entro a carpetas, la de la carpeta
+            function deckView(cfg) {
+                var list = Array.isArray(cfg.buttons) ? cfg.buttons : [];
+                var pid = cfg.active_profile || "";
+                if (pid && Array.isArray(cfg.profiles)) {
+                    for (var i = 0; i < cfg.profiles.length; i++) {
+                        if (cfg.profiles[i].id === pid) {
+                            list = cfg.profiles[i].buttons || [];
+                            break;
+                        }
+                    }
+                }
+                var trail = [];
+                for (var d = 0; d < deckPath.length; d++) {
+                    var f = null;
+                    for (var j = 0; j < list.length; j++) {
+                        if (list[j].id === deckPath[d] && list[j].action && list[j].action.type === "folder") {
+                            f = list[j];
+                            break;
+                        }
+                    }
+                    if (!f) {
+                        deckPath = deckPath.slice(0, d); // la carpeta ya no existe
+                        break;
+                    }
+                    trail.push(f);
+                    list = Array.isArray(f.items) ? f.items : [];
+                }
+                return {
+                    list: list,
+                    trail: trail
+                };
+            }
+
+            function openFolder(id) {
+                deckPath.push(id);
+                if (lastCfg) renderConfig(lastCfg);
+            }
+
+            function closeFolder() {
+                deckPath.pop();
+                if (lastCfg) renderConfig(lastCfg);
+            }
+
+            function renderDeckHead(cfg, view) {
+                var head = document.getElementById("deckHead");
+                head.innerHTML = "";
+                document.getElementById("deckGrid").classList.toggle("in-folder", view.trail.length > 0);
+                if (view.trail.length) {
+                    var back = document.createElement("button");
+                    back.type = "button";
+                    back.className = "back";
+                    back.textContent = "‹ Atrás";
+                    back.onclick = closeFolder;
+                    var tr = document.createElement("div");
+                    tr.className = "trail";
+                    tr.textContent = "Carpeta: " + view.trail.map(function (f) {
+                        return f.label || f.id;
+                    }).join(" › ");
+                    head.appendChild(back);
+                    head.appendChild(tr);
+                    head.classList.remove("hidden");
+                } else {
+                    head.classList.add("hidden");
+                }
+            }
+
+            var fabKey = "",
+                fabItems = [],
+                fabDragged = false;
+            var FAB = 40,
+                FAB_M = 3; // tamaño de la burbuja y margen al borde
+
+            function fabClamp(v, lo, hi) {
+                return Math.max(lo, Math.min(hi, v));
+            }
+
+            function fabBox() {
+                var app = document.querySelector(".app");
+                return {
+                    app: app,
+                    W: app.offsetWidth,
+                    H: app.offsetHeight
+                };
+            }
+
+            function profInitial(name) {
+                var m = String(name || "?").match(/[A-Za-z0-9\u00C0-\u024F]/);
+                return m ? m[0].toUpperCase() : "?";
+            }
+
+            // Círculo de un perfil: su ícono (imagen o del deck) o, si no tiene, la inicial del nombre
+            function profAvatar(icon, name) {
+                var av = document.createElement("span");
+                av.className = "pf-av";
+                if (icon && icon.indexOf("builtin:") === 0) {
+                    av.appendChild(keyIconEl(icon.slice(8)));
+                } else if (icon) {
+                    var im = document.createElement("img");
+                    im.alt = "";
+                    im.draggable = false;
+                    im.src = icon;
+                    im.onerror = function () {
+                        im.remove();
+                        av.textContent = profInitial(name);
+                    };
+                    av.appendChild(im);
+                } else {
+                    av.textContent = profInitial(name);
+                }
+                return av;
+            }
+
+            function closeProfFan() {
+                document.getElementById("profFab").classList.remove("open");
+            }
+
+            // Reparte los círculos en abanico mirando hacia el centro del deck, según donde esté la burbuja
+            function layoutProfFan() {
+                var fab = document.getElementById("profFab");
+                if (!fabItems.length) return;
+                var b = fabBox();
+                var fx = (parseFloat(fab.style.left) || 0) + FAB / 2,
+                    fy = (parseFloat(fab.style.top) || 0) + FAB / 2;
+                var phi = Math.atan2(b.H / 2 - fy, b.W / 2 - fx); // hacia donde hay lugar
+                var edge = fab.dataset.edge || "r";
+                var alongEnd = (edge === "l" || edge === "r") ? Math.min(fy, b.H - fy) : Math.min(fx, b.W - fx);
+                // en medio de un borde cabe media circunferencia; cerca de una esquina, un cuarto
+                var span = (alongEnd < 110 ? 100 : 180) * Math.PI / 180;
+                var ITEM = 44,
+                    left = fabItems.slice(),
+                    r = 0,
+                    n = 0;
+                while (left.length) {
+                    var R = 68 + 50 * r;
+                    var cap = Math.max(2, Math.floor(span * R / ITEM) + 1);
+                    var ring = left.splice(0, cap);
+                    ring.forEach(function (el, i) {
+                        var th = ring.length === 1 ? phi : phi - span / 2 + span * i / (ring.length - 1);
+                        var px = fabClamp(fx + R * Math.cos(th), FAB_M + FAB / 2, b.W - FAB_M - FAB / 2);
+                        var py = fabClamp(fy + R * Math.sin(th), FAB_M + FAB / 2, b.H - FAB_M - FAB / 2);
+                        el.style.setProperty("--dx", (px - fx).toFixed(1) + "px");
+                        el.style.setProperty("--dy", (py - fy).toFixed(1) + "px");
+                        el.style.transitionDelay = (n++ * 22) + "ms";
+                    });
+                    r++;
+                }
+            }
+
+            // Pone la burbuja pegada a un borde (l, r, t, b) en la fracción t (0..1) de ese borde
+            function placeFab(fab, edge, t) {
+                var b = fabBox();
+                var maxX = Math.max(FAB_M, b.W - FAB - FAB_M),
+                    maxY = Math.max(FAB_M, b.H - FAB - FAB_M);
+                var x, y;
+                if (edge === "l" || edge === "r") {
+                    x = edge === "l" ? FAB_M : maxX;
+                    y = FAB_M + t * (maxY - FAB_M);
+                } else {
+                    y = edge === "t" ? FAB_M : maxY;
+                    x = FAB_M + t * (maxX - FAB_M);
+                }
+                fab.style.left = x + "px";
+                fab.style.top = y + "px";
+                fab.dataset.edge = edge;
+                fab.dataset.t = String(t);
+                layoutProfFan();
+            }
+
+            // Al soltar: se adhiere al borde más cercano, en el mismo punto donde la soltaste
+            function snapFab(fab) {
+                var b = fabBox();
+                var x = parseFloat(fab.style.left) || 0,
+                    y = parseFloat(fab.style.top) || 0;
+                var maxX = b.W - FAB - FAB_M,
+                    maxY = b.H - FAB - FAB_M;
+                var d = {
+                    l: x - FAB_M,
+                    r: maxX - x,
+                    t: y - FAB_M,
+                    b: maxY - y
+                };
+                var edge = "r",
+                    best = Infinity;
+                ["l", "r", "t", "b"].forEach(function (k) {
+                    if (d[k] < best) {
+                        best = d[k];
+                        edge = k;
+                    }
+                });
+                var t = (edge === "l" || edge === "r") ? (y - FAB_M) / Math.max(1, maxY - FAB_M) : (x - FAB_M) / Math.max(1, maxX - FAB_M);
+                t = fabClamp(t, 0, 1);
+                placeFab(fab, edge, t);
+                try {
+                    localStorage.setItem("omnideck.fab", JSON.stringify({
+                        edge: edge,
+                        t: t
+                    }));
+                } catch (e) {}
+            }
+
+            function restoreFab(fab) {
+                var sv = null;
+                try {
+                    sv = JSON.parse(localStorage.getItem("omnideck.fab") || "null");
+                } catch (e) {}
+                var ok = sv && ["l", "r", "t", "b"].indexOf(sv.edge) >= 0 && typeof sv.t === "number";
+                placeFab(fab, ok ? sv.edge : "r", ok ? fabClamp(sv.t, 0, 1) : 0); // sin posición guardada: arriba a la derecha
+            }
+
+            window.addEventListener("resize", function () {
+                var f = document.getElementById("profFab");
+                if (f && f.dataset.edge) placeFab(f, f.dataset.edge, Number(f.dataset.t) || 0);
+            });
+
+            function renderProfileFab(cfg) {
+                var fab = document.getElementById("profFab");
+                var host = document.querySelector(".app");
+                if (host && fab.parentNode !== host) host.appendChild(fab); // el deck gira 90°: la burbuja gira con él
+                var profs = Array.isArray(cfg.profiles) ? cfg.profiles : [];
+                if (!profs.length) {
+                    fab.classList.add("hidden");
+                    fab.innerHTML = "";
+                    fabKey = "";
+                    fabItems = [];
+                    return;
+                }
+                var items = [{
+                    id: "",
+                    name: cfg.main_name || "Principal",
+                    icon: cfg.main_icon || ""
+                }].concat(profs.map(function (p) {
+                    return {
+                        id: p.id,
+                        name: p.name || "Perfil",
+                        icon: p.icon || ""
+                    };
+                }));
+                var active = cfg.active_profile || "";
+                var key = JSON.stringify([items, active]);
+                if (key === fabKey) return;
+                fabKey = key;
+                closeProfFan();
+                fab.classList.remove("hidden");
+                fab.innerHTML = "";
+                fabItems = [];
+                var cur = items.filter(function (i) {
+                    return i.id === active;
+                })[0] || items[0];
+
+                var back = document.createElement("div");
+                back.className = "pf-back";
+                back.onclick = closeProfFan;
+                fab.appendChild(back);
+
+                items.forEach(function (it) {
+                    var el = document.createElement("button");
+                    el.type = "button";
+                    el.className = "pf-item" + (it.id === active ? " act" : "");
+                    el.title = it.name;
+                    el.setAttribute("aria-label", "Perfil " + it.name);
+                    el.appendChild(profAvatar(it.icon, it.name));
+                    el.onclick = function () {
+                        closeProfFan();
+                        if (it.id !== (lastCfg && lastCfg.active_profile || "")) {
+                            deckPath = [];
+                            wsSend({
+                                type: "profile",
+                                id: it.id
+                            });
+                            showToast("Perfil: " + it.name);
+                        }
+                    };
+                    fab.appendChild(el);
+                    fabItems.push(el);
+                });
+
+                // La burbuja: un toque abre el abanico; arrastrándola se mueve y se adhiere al borde más cercano
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "pf-btn";
+                btn.title = "Perfil: " + cur.name;
+                btn.setAttribute("aria-label", "Elegir perfil (ahora: " + cur.name + ")");
+                btn.appendChild(profAvatar(cur.icon, cur.name));
+                var drag = null;
+                btn.addEventListener("pointerdown", function (e) {
+                    drag = {
+                        sx: e.clientX,
+                        sy: e.clientY,
+                        x0: parseFloat(fab.style.left) || 0,
+                        y0: parseFloat(fab.style.top) || 0,
+                        moved: false
+                    };
+                    try {
+                        btn.setPointerCapture(e.pointerId);
+                    } catch (err) {}
+                });
+                btn.addEventListener("pointermove", function (e) {
+                    if (!drag) return;
+                    var dX = e.clientX - drag.sx,
+                        dY = e.clientY - drag.sy;
+                    if (!drag.moved && Math.abs(dX) + Math.abs(dY) < 8) return;
+                    if (!drag.moved) {
+                        drag.moved = true;
+                        fab.classList.remove("open");
+                        fab.classList.add("dragging");
+                    }
+                    // el deck está girado 90°: el movimiento del dedo se pasa a las coordenadas del deck
+                    var flip = fabBox().app.classList.contains("flip");
+                    var du = flip ? -dY : dY,
+                        dv = flip ? dX : -dX;
+                    var b = fabBox();
+                    fab.style.left = fabClamp(drag.x0 + du, FAB_M, b.W - FAB - FAB_M) + "px";
+                    fab.style.top = fabClamp(drag.y0 + dv, FAB_M, b.H - FAB - FAB_M) + "px";
+                    e.preventDefault();
+                });
+                var endDrag = function () {
+                    if (!drag) return;
+                    var moved = drag.moved;
+                    drag = null;
+                    fab.classList.remove("dragging");
+                    if (moved) {
+                        snapFab(fab);
+                        fabDragged = true;
+                        setTimeout(function () {
+                            fabDragged = false;
+                        }, 80);
+                    }
+                };
+                btn.addEventListener("pointerup", endDrag);
+                btn.addEventListener("pointercancel", endDrag);
+                btn.onclick = function () {
+                    if (fabDragged) return; // fue un arrastre, no un toque
+                    fab.classList.toggle("open");
+                };
+                fab.appendChild(btn);
+
+                if (!fab.dataset.edge) restoreFab(fab);
+                else layoutProfFan();
+            }
+
             function renderConfig(cfg) {
                 if (!cfg) return;
+                lastCfg = cfg;
                 if (cfg.settings && cfg.settings.lan_token !== undefined) {
                     currentToken = cfg.settings.lan_token || "";
                 }
                 applyLayoutCfg(cfg.layout);
                 var cols = (cfg.settings && ((cfg.settings.grid && cfg.settings.grid.cols) || cfg.settings
                     .grid_cols)) || 4;
-                var buttons = Array.isArray(cfg.buttons) ? cfg.buttons : [];
-                var gridKey = cols + "::" + JSON.stringify(buttons);
+                var pid = cfg.active_profile || "";
+                if (lastProfile !== null && lastProfile !== pid) deckPath = []; // cambio de perfil: se vuelve al inicio
+                lastProfile = pid;
+                renderProfileFab(cfg);
+                var view = deckView(cfg);
+                var buttons = view.list;
+                var gridKey = cols + "::" + JSON.stringify(buttons) + "::" + JSON.stringify([pid, deckPath, cfg.main_name,
+                    (cfg.profiles || []).map(function (p) {
+                        return [p.id, p.name];
+                    })
+                ]);
                 if (!changed("grid", gridKey)) return;
+
+                holdUps.forEach(function (f) {
+                    f(); // si se estaba manteniendo una tecla, se suelta antes de redibujar
+                });
+                holdUps.length = 0;
+                renderDeckHead(cfg, view);
 
                 var grid = document.getElementById("deckGrid");
                 grid.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
 
                 var frag = document.createDocumentFragment();
                 var hasMx = buttons.some(isMixerButton);
-                if (!hasMx) {
+                if (!hasMx && !deckPath.length) {
                     frag.appendChild(buildDeckButton({
                         id: "mixer_deck",
                         label: "Mixer",
@@ -6647,6 +7377,10 @@
                     ambMixer(payload.apps || []);
                 } else if (msg.type === "app_output") applyOutputInfo(payload);
                 else if (msg.type === "config") renderConfig(payload);
+                else if (msg.type === "obs") {
+                    obsState = payload || {};
+                    applyButtonStates();
+                }
                 else if (msg.type === "spectrum") {
                     specTarget = (payload && payload.b) || [];
                     specLive = !!(payload && payload.live);

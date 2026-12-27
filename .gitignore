@@ -6,10 +6,16 @@ eq.json
 static/icons/*
 !static/icons/.gitkeep
 
+# --- Del celular y de ADB (no son parte del proyecto) ---
+adb/backup_*/
+platform-tools/
+*.apk
+
 # --- Se genera al instalar / usar ---
 .venv/
 LibreHardwareMonitor/
 logs/
+cache/
 .backup/
 static/dashboard/fonts/
 
@@ -20,13 +26,3 @@ __pycache__/
 .idea/
 dist/
 OmniDeck.zip
-
-adb/backup_*/
-platform-tools/
-*.apk
-
-
-adb/backup_*/
-platform-tools/
-*.apk
-

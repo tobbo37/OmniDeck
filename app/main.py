@@ -1,11 +1,13 @@
 """Servidor principal: FastAPI + WebSocket. Se abre con abrir.bat (o, para ver errores: depurar.bat / python -m uvicorn app.main:app --host 0.0.0.0 --port 8000)."""
 import asyncio
 import faulthandler
+import io
 import importlib.util
 import logging
 import ntpath
 import os
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -13,12 +15,12 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Form, HTTPException, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import actions, audio, comexec, eqtools, media, memtools, procwatch, spectrum, telemetry, updater, weather  # noqa: F401  (comexec arranca el proceso de audio aparte)
-from .config_store import BASE, ICONS_DIR, SCRIPTS_DIR, sanitize_layout, store
+from . import actions, appinfo, audio, comexec, eqtools, media, memtools, obs, procwatch, spectrum, telemetry, updater, weather  # noqa: F401  (comexec arranca el proceso de audio aparte)
+from .config_store import BASE, ICONS_DIR, SCRIPTS_DIR, public_config, sanitize_layout, store
 from .hub import hub
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -26,8 +28,9 @@ log = logging.getLogger("main")
 faulthandler.enable()  # si el proceso muere por un error nativo, imprime en qué parte del código
 
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost"}
-ALLOWED_ICON_EXT = {".png", ".svg", ".jpg", ".jpeg", ".webp"}
+ALLOWED_ICON_EXT = {".png", ".svg", ".jpg", ".jpeg", ".webp", ".gif"}
 MAX_ICON_BYTES = 512 * 1024
+MAX_GIF_BYTES = 2 * 1024 * 1024        # los GIF animados pesan mas; tope para no cansar al celular
 
 
 # ---------------- Bucles de fondo ----------------
@@ -97,7 +100,7 @@ async def running_loop():
             if _idle("running"):
                 await asyncio.sleep(2.0)
                 continue
-            ids = await asyncio.to_thread(procwatch.running_ids, store.data.get("buttons", []))
+            ids = await asyncio.to_thread(procwatch.running_ids, store.all_buttons())
             tick += 1
             # Se reenvía cada ~10 s aunque no cambie: un celular que se reconecta o recarga la página
             # queda al día sin esperar a que algún programa se abra o se cierre.
@@ -172,13 +175,17 @@ async def weather_loop():
 
 
 async def on_config_changed(cfg: dict):
-    await hub.broadcast("config", cfg)
+    await hub.broadcast("config", public_config(cfg))
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    loop = asyncio.get_running_loop()
+    # Cuando un icono nuevo termina de sacarse (en otro hilo), se vuelve a mandar el Mixer a los celulares
+    appinfo.on_ready = lambda: loop.call_soon_threadsafe(lambda: asyncio.ensure_future(_push_mixer()))
     tasks = [asyncio.create_task(c) for c in (
         telemetry_loop(),
+        obs.loop(),
         telemetry.probe_loop(lambda: store.data.get("settings", {}), lambda: bool(hub.clients)),
         media_loop(),
         audio_loop(),
@@ -215,8 +222,74 @@ async def local_only_guard(request: Request, call_next):
 # ---------------- API HTTP ----------------
 
 @app.get("/api/config")
-async def get_config():
-    return store.data
+async def get_config(request: Request):
+    # Desde la PC (editor) se ve todo; desde la red, sin secretos (contraseña de OBS)
+    if request.client and request.client.host in LOCAL_HOSTS:
+        return store.data
+    return public_config(store.data)
+
+
+@app.get("/api/obs")
+async def get_obs(refresh: int = 0):
+    """Estado de OBS (escenas, fuentes, grabando...). El editor lo usa para elegir escenas de una lista."""
+    if refresh:
+        await obs.refresh()
+    return obs.state
+
+
+@app.get("/api/mixer_debug")
+async def get_mixer_debug(request: Request):
+    """Diagnostico de nombres/iconos del Mixer (solo desde la PC): de donde sale el nombre de cada programa."""
+    if not (request.client and request.client.host in LOCAL_HOSTS):
+        raise HTTPException(403, "Solo desde la PC")
+    sessions = await audio.get_sessions()
+    return await asyncio.to_thread(appinfo.debug, sessions or [])
+
+
+def _lan_addresses() -> list:
+    """Direcciones IPv4 de esta PC, la mas probable primero (Wi-Fi/Ethernet real antes que VPN, WSL, Hyper-V...)."""
+    import psutil
+    out, stats = [], psutil.net_if_stats()
+    for name, addrs in psutil.net_if_addrs().items():
+        st = stats.get(name)
+        if st is not None and not st.isup:
+            continue
+        for a in addrs:
+            ip = a.address
+            if a.family != socket.AF_INET or ip.startswith(("127.", "169.254.")) or ip == "0.0.0.0":
+                continue
+            low = name.lower()
+            virtual = any(w in low for w in ("vethernet", "vmware", "virtualbox", "wsl", "hyper-v", "loopback", "bluetooth",
+                                             "docker", "vpn", "tailscale", "zerotier", "hamachi", "tap", "tun", "vbox"))
+            private = ip.startswith(("192.168.", "10.")) or bool(re.match(r"172\.(1[6-9]|2\d|3[01])\.", ip))
+            out.append({"ip": ip, "name": name, "virtual": virtual, "private": private})
+    out.sort(key=lambda x: (x["virtual"], not x["private"], not x["ip"].startswith("192.168."), x["ip"]))
+    return out
+
+
+@app.get("/api/network")
+async def get_network(request: Request):
+    """Direcciones para abrir OmniDeck desde el celular (la primera es la recomendada)."""
+    port = int((request.scope.get("server") or (None, 8000))[1] or 8000)
+    addrs = await asyncio.to_thread(_lan_addresses)
+    for a in addrs:
+        a["url"] = f"http://{a['ip']}:{port}"
+    return {"port": port, "host": socket.gethostname(), "addresses": addrs,
+            "recommended": addrs[0]["url"] if addrs else ""}
+
+
+@app.get("/api/qr")
+async def get_qr(text: str = ""):
+    """Codigo QR (SVG) de una direccion http(s) para abrirla desde el celular."""
+    if not text.lower().startswith(("http://", "https://")) or len(text) > 200:
+        raise HTTPException(400, "Solo direcciones http(s) cortas")
+    try:
+        import segno
+    except Exception:  # noqa: BLE001
+        raise HTTPException(501, "Falta instalar 'segno' (python -m pip install segno)")
+    buf = io.BytesIO()
+    segno.make(text, error="m").save(buf, kind="svg", scale=6, border=2, dark="#000000", light="#ffffff")
+    return Response(buf.getvalue(), media_type="image/svg+xml")
 
 
 @app.get("/api/update")
@@ -239,11 +312,13 @@ async def put_config(request: Request):
             body["layout"] = store.data["layout"]
         if "layout" in body and body["layout"] is None:
             body.pop("layout")
+        # El perfil que se ve en el celular lo elige el celular: el editor no lo pisa al guardar
+        body["active_profile"] = store.data.get("active_profile", "")
     try:
         cfg = await store.save(body)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    await hub.broadcast("config", cfg)
+    await hub.broadcast("config", public_config(cfg))
     return {"ok": True}
 
 
@@ -357,8 +432,15 @@ async def get_sessions():
 async def build_mixer() -> dict:
     """Programas con audio: volumen/mute (proceso de audio) + media de cada uno (sesiones de Windows)."""
     sessions = await audio.get_sessions()
+    info = await asyncio.to_thread(appinfo.enrich, sessions or [])      # nombre e icono reales (no "javaw")
     media_list = await media.get_mixer_media()
     apps = media.merge_apps(sessions, media_list)
+    for a in apps:
+        i = info.get(str(a.get("id", "")).lower())
+        if i:
+            a["icon"] = i["icon"]
+            if i["alias"]:
+                a["name"] = i["name"]       # el nombre que elegiste vos gana incluso sobre los conocidos (Edge, Chrome...)
     # La captura del espectro abre un flujo de audio de este mismo servidor (python.exe): no es un programa del usuario
     apps = [a for a in apps if str(a.get("id", "")).lower() not in ("python.exe", "pythonw.exe")]
     return {"apps": apps}
@@ -404,28 +486,64 @@ async def get_debug():
     return await media.debug_info()
 
 
+_ICON_SEG = re.compile(r"^[\w .\-]{1,40}$")
+
+
+def _icon_dir(rel: str) -> Path:
+    """Carpeta dentro de static/icons (hasta 3 niveles). Rechaza todo lo que intente salirse de ahi."""
+    parts = [p for p in re.split(r"[\\/]+", str(rel or "")) if p]
+    if len(parts) > 3 or any(not _ICON_SEG.match(p) or not p.strip(". ") for p in parts):
+        raise HTTPException(400, "Nombre de carpeta inválido (letras, números, espacios; hasta 3 niveles)")
+    d = ICONS_DIR.joinpath(*parts).resolve()
+    if ICONS_DIR.resolve() not in (d, *d.parents):
+        raise HTTPException(400, "Carpeta inválida")
+    return d
+
+
 @app.post("/api/icons")
-async def upload_icon(file: UploadFile):
+async def upload_icon(file: UploadFile, dir: str = Form("")):
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED_ICON_EXT:
-        raise HTTPException(400, "Formato no permitido (PNG, SVG, JPG, WEBP)")
-    data = await file.read(MAX_ICON_BYTES + 1)
-    if len(data) > MAX_ICON_BYTES:
-        raise HTTPException(400, "Ícono demasiado grande (máx. 512 KB)")
+        raise HTTPException(400, "Formato no permitido (PNG, SVG, JPG, WEBP, GIF)")
+    limit = MAX_GIF_BYTES if ext == ".gif" else MAX_ICON_BYTES
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(400, "Ícono demasiado grande (máx. %s)" % ("2 MB para GIF" if ext == ".gif" else "512 KB"))
+    folder = _icon_dir(dir)
+    folder.mkdir(parents=True, exist_ok=True)
     name = f"{uuid.uuid4().hex[:10]}{ext}"
-    (ICONS_DIR / name).write_bytes(data)
-    return {"path": f"/icons/{name}"}
+    (folder / name).write_bytes(data)
+    rel = folder.relative_to(ICONS_DIR.resolve()).as_posix()
+    return {"path": "/icons/" + (rel + "/" if rel != "." else "") + name}
 
 
 @app.get("/api/icons")
 async def list_icons():
-    return sorted(f"/icons/{p.name}" for p in ICONS_DIR.iterdir() if p.suffix.lower() in ALLOWED_ICON_EXT)
+    """Todos los iconos, con su carpeta en la ruta: /icons/juegos/hades.png"""
+    base = ICONS_DIR.resolve()
+    return sorted("/icons/" + p.relative_to(base).as_posix()
+                  for p in base.rglob("*") if p.is_file() and p.suffix.lower() in ALLOWED_ICON_EXT)
 
 
-@app.delete("/api/icons/{name}")
+@app.get("/api/icon_dirs")
+async def list_icon_dirs():
+    base = ICONS_DIR.resolve()
+    return sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_dir())
+
+
+@app.post("/api/icon_dirs")
+async def make_icon_dir(request: Request):
+    body = await request.json()
+    d = _icon_dir((body or {}).get("name", ""))
+    d.mkdir(parents=True, exist_ok=True)
+    return {"ok": True, "dir": d.relative_to(ICONS_DIR.resolve()).as_posix()}
+
+
+@app.delete("/api/icons/{name:path}")
 async def delete_icon(name: str):
-    p = (ICONS_DIR / Path(name).name)
-    if p.exists():
+    rel = [p for p in re.split(r"[\\/]+", name) if p]
+    p = ICONS_DIR.resolve().joinpath(*rel).resolve() if rel else None
+    if p and ICONS_DIR.resolve() in p.parents and p.is_file() and p.suffix.lower() in ALLOWED_ICON_EXT:
         p.unlink()
     return {"ok": True}
 
@@ -551,6 +669,16 @@ async def _apply_eq(data: dict):
 
 async def handle_message(msg: dict):
     t = msg.get("type")
+    if t == "profile":
+        if await store.set_active_profile(msg.get("id", "")):
+            await hub.broadcast("config", public_config(store.data))
+        return
+    if t == "action_down":
+        await actions.button_down(str(msg.get("id", "")), msg.get("_ws"))
+        return
+    if t == "action_up":
+        await actions.button_up(str(msg.get("id", "")), msg.get("_ws"))
+        return
     if t == "ambient_on":
         _amb["ids"] = [str(i)[:100] for i in (msg.get("apps") or []) if i][:8]
         _amb["ping"] = time.monotonic()
@@ -611,13 +739,13 @@ async def handle_message(msg: dict):
         lay = sanitize_layout(msg.get("layout"))
         if lay is not None:
             await store.save(dict(store.data, layout=lay))
-            await hub.broadcast("config", store.data)
+            await hub.broadcast("config", public_config(store.data))
         return
     elif t == "layout_reset":
         data = dict(store.data)
         data.pop("layout", None)
         await store.save(data)
-        await hub.broadcast("config", store.data)
+        await hub.broadcast("config", public_config(store.data))
         return
     elif t == "get_sessions":
         await _push_sessions()
@@ -669,6 +797,7 @@ async def ws_endpoint(ws: WebSocket):
                 port = (ws.scope.get("server") or (None, 8000))[1] or 8000
                 await open_editor_on_pc(int(port))
                 continue
+            msg["_ws"] = id(ws)       # quien manda (para soltar sus teclas si se desconecta); el celular no puede falsearlo
             try:
                 await handle_message(msg)
             except Exception:
@@ -679,6 +808,10 @@ async def ws_endpoint(ws: WebSocket):
         log.exception("WebSocket cerrado por error")
     finally:
         hub.disconnect(ws)
+        try:
+            await actions.release_owner(id(ws))
+        except Exception:
+            log.exception("No se pudieron soltar las teclas")
 
 
 # ---------------- Archivos estáticos ----------------
@@ -694,4 +827,5 @@ async def serve_editor():
 
 
 app.mount("/icons", StaticFiles(directory=BASE / "static" / "icons"), name="icons")
+app.mount("/appicons", StaticFiles(directory=appinfo.CACHE_DIR), name="appicons")   # iconos del Mixer (cache)
 app.mount("/", StaticFiles(directory=BASE / "static" / "dashboard", html=True), name="dashboard")

@@ -541,7 +541,9 @@ def _list_sessions() -> list[dict]:
             if not exe_name:
                 continue
             clean_name = exe_name[:-4] if exe_name.lower().endswith(".exe") else exe_name
-            display_name = str(getattr(s, "DisplayName", "") or "").strip() or clean_name.capitalize()
+            raw_dname = str(getattr(s, "DisplayName", "") or "").strip()      # lo que el programa declara (puede estar vacio)
+            raw_ipath = str(getattr(s, "IconPath", "") or "").strip()         # idem para el icono
+            display_name = raw_dname or clean_name.capitalize()
             vol_iface = _simple_volume(s)
             if vol_iface is None:
                 continue
@@ -556,6 +558,10 @@ def _list_sessions() -> list[dict]:
             except Exception:
                 active = False
 
+            try:
+                pid = int(proc.pid)
+            except Exception:
+                pid = 0
             key = exe_name.lower()
             if key not in grouped:
                 grouped[key] = {
@@ -564,11 +570,24 @@ def _list_sessions() -> list[dict]:
                     "volume": vol_pct,
                     "muted": muted,
                     "active": active,
+                    "pids": [pid] if pid else [],
+                    "dname": raw_dname,
+                    "ipath": raw_ipath,
                 }
             else:
                 grouped[key]["volume"] = max(grouped[key]["volume"], vol_pct)
                 grouped[key]["muted"] = grouped[key]["muted"] and muted
                 grouped[key]["active"] = grouped[key]["active"] or active
+                if raw_dname and not grouped[key].get("dname"):
+                    grouped[key]["dname"] = raw_dname
+                if raw_ipath and not grouped[key].get("ipath"):
+                    grouped[key]["ipath"] = raw_ipath
+                if pid and pid not in grouped[key]["pids"]:
+                    # los procesos que suenan van primero: de ahi sale el titulo/icono de la ventana del juego
+                    if active:
+                        grouped[key]["pids"].insert(0, pid)
+                    else:
+                        grouped[key]["pids"].append(pid)
     except Exception:
         log.exception("Error listando sesiones de audio de Windows")
     return sorted(grouped.values(), key=lambda x: x["name"].lower())

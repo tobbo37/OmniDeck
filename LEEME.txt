@@ -12,3 +12,6 @@ USO DIARIO
 - Editor de botones (solo en la PC): acceso directo "OmniDeck Editor", o editor.bat.
 - Para cerrar: clic derecho en el icono de la bandeja > Salir  (o detener.bat).
 - Si algo falla: depurar.bat muestra los errores; el registro esta en logs\servidor.log.
+- Para desinstalar: desinstalar.bat (guarda una copia de tus botones en el Escritorio si queres).
+- Perfiles, carpetas, estilo de botones, OBS y la direccion con codigo QR: se manejan desde OmniDeck Editor (mira el README).
+- Despues de actualizar: ejecuta instalar.bat una vez (instala segno y websockets para el QR y OBS).

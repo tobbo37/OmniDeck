@@ -11,3 +11,5 @@ keyboard>=0.13.5          # atajos / macros de teclado
 numpy>=1.26               # espectro del mixer (FFT)
 PyAudioWPatch>=0.2.12     # espectro del mixer (captura WASAPI loopback)
 pywebview>=5.0         # ventana propia del editor (editor_window.py)
+segno>=1.6              # codigo QR de la direccion para el celular
+websockets>=12           # conexion con OBS (ya viene con uvicorn[standard]; se pide explicito)

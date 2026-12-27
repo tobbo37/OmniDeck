@@ -148,7 +148,8 @@ try {
     }
     $a1 = New-ScheduledTaskAction -Execute $lhmExe -WorkingDirectory $lhmDir
     Register-ScheduledTask -TaskName 'OmniDeck - LibreHardwareMonitor' -Action $a1 -Trigger $trig -Settings $set -RunLevel Highest -User $user -Force | Out-Null
-    $a2 = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $root 'bandeja.ps1') + '"') -WorkingDirectory $root
+    # wscript + bandeja.vbs: arranca todo sin ninguna ventana (con powershell.exe directo podia quedar una consola en blanco)
+    $a2 = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ('//B //Nologo "' + (Join-Path $root 'bandeja.vbs') + '"') -WorkingDirectory $root
     Register-ScheduledTask -TaskName 'OmniDeck - Servidor' -Action $a2 -Trigger $trig -Settings $set -User $user -Force | Out-Null
 
     # 6) Arrancar ahora
@@ -169,7 +170,25 @@ try {
     Write-Host ""
     if ($ok) { Write-Host "LISTO. El servidor esta funcionando." -ForegroundColor Green }
     else { Write-Host "Instalado, pero el servidor no respondio aun. Ejecuta depurar.bat para ver el error, o mira logs\servidor.log." -ForegroundColor Yellow }
-    Write-Host "  En el celular abri:        http://${ip}:8000"
+    # Direcciones de esta PC (la primera es la mas probable; el servidor ordena Wi-Fi/Ethernet antes que VPN o maquinas virtuales)
+    $urls = @()
+    try { $urls = @((Invoke-RestMethod 'http://127.0.0.1:8000/api/network' -TimeoutSec 4).addresses) } catch { }
+    Write-Host ""
+    Write-Host "================================================================" -ForegroundColor Cyan
+    Write-Host "  DIRECCION PARA ABRIR OMNIDECK EN EL CELULAR" -ForegroundColor Cyan
+    if ($urls.Count -gt 0) {
+        Write-Host ("      " + $urls[0].url) -ForegroundColor Green
+        if ($urls.Count -gt 1) {
+            Write-Host "  Si no abre, proba con alguna de estas (pueden ser de VPN o maquinas virtuales):"
+            $urls | Select-Object -Skip 1 | ForEach-Object { Write-Host ("      " + $_.url + "   (" + $_.name + ")") }
+        }
+    } else {
+        Write-Host "      http://${ip}:8000" -ForegroundColor Green
+        Write-Host "  (Si no abre, mira tu IPv4 con el comando ipconfig: la direccion es http://ESA-IP:8000)"
+    }
+    Write-Host "  El celular y la PC tienen que estar en la misma red Wi-Fi."
+    Write-Host "  Tambien hay un codigo QR: icono de la bandeja > Ver direccion y codigo QR."
+    Write-Host "================================================================" -ForegroundColor Cyan
     Write-Host ""
     Write-Host "Para abrir OmniDeck: acceso directo OmniDeck en el escritorio (o abrir.bat en esta carpeta)." -ForegroundColor Cyan
     Write-Host "  Busca actualizaciones y arranca todo en segundo plano, con un icono junto al reloj."

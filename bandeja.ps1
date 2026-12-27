@@ -31,11 +31,32 @@ function Stop-Server {
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
+# Versiones anteriores arrancaban con una ventana de PowerShell: si la tarea de inicio todavia lo hace, se corrige
+# (si Windows no deja modificarla, no pasa nada: se arregla al volver a ejecutar instalar.bat)
+try {
+    $tk = Get-ScheduledTask -TaskName 'OmniDeck - Servidor' -ErrorAction Stop
+    if ($tk.Actions[0].Execute -like '*powershell*') {
+        $na = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ('//B //Nologo "' + (Join-Path $root 'bandeja.vbs') + '"') -WorkingDirectory $root
+        Set-ScheduledTask -TaskName 'OmniDeck - Servidor' -Action $na -ErrorAction Stop | Out-Null
+    }
+} catch { }
+
+# Arranca un programa SIN ninguna ventana (ni siquiera una consola en blanco, como pasa con Windows Terminal)
+function Start-Hidden([string]$exe, [string]$exeArgs, [string]$dir) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe
+    $psi.Arguments = $exeArgs
+    $psi.WorkingDirectory = $dir
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    [System.Diagnostics.Process]::Start($psi) | Out-Null
+}
+
 function Start-Server {
     if (-not (Test-Path $logDir)) { New-Item -ItemType Directory $logDir | Out-Null }
     if ((Test-Path $logFile) -and ((Get-Item $logFile).Length -gt 5MB)) { Remove-Item $logFile -Force -ErrorAction SilentlyContinue }
     $cmdArgs = '/c ""' + $py + '" -m uvicorn app.main:app --host 0.0.0.0 --port 8000 >> "' + $logFile + '" 2>&1"'
-    Start-Process cmd.exe -ArgumentList $cmdArgs -WorkingDirectory $root -WindowStyle Hidden
+    Start-Hidden 'cmd.exe' $cmdArgs $root
 }
 
 if (-not (Test-Server)) { Start-Server }
@@ -75,6 +96,8 @@ $ni.Visible = $true
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $mDash = $menu.Items.Add("Abrir dashboard")
 $mEdit = $menu.Items.Add("Abrir editor de botones")
+$mAddr = $menu.Items.Add("Copiar direccion para el celular")
+$mQr = $menu.Items.Add("Ver direccion y codigo QR")
 $mLog = $menu.Items.Add("Ver registro")
 $mUpd = $menu.Items.Add("Hay una version nueva")
 $mUpd.Visible = $false
@@ -92,6 +115,30 @@ $mEdit.Add_Click({
         Start-Process -FilePath $editorBat -WorkingDirectory $root
     } else {
         [System.Windows.Forms.MessageBox]::Show("No se encontro $editorBat", "OmniDeck") | Out-Null
+    }
+})
+function Get-PhoneUrl {
+    try {
+        $n = Invoke-RestMethod 'http://127.0.0.1:8000/api/network' -TimeoutSec 4
+        if ($n.recommended) { return [string]$n.recommended }
+    } catch { }
+    return $null
+}
+$mAddr.Add_Click({
+    $u = Get-PhoneUrl
+    if ($u) {
+        Set-Clipboard -Value $u
+        $ni.ShowBalloonTip(3500, 'OmniDeck', "Copiado: $u", [System.Windows.Forms.ToolTipIcon]::Info)
+    } else {
+        $ni.ShowBalloonTip(3500, 'OmniDeck', 'No pude averiguar la direccion (el servidor todavia esta iniciando?)', [System.Windows.Forms.ToolTipIcon]::Warning)
+    }
+})
+$mQr.Add_Click({
+    $pyw = Join-Path $root '.venv\Scripts\pythonw.exe'
+    if (Test-Path $pyw) {
+        Start-Process -FilePath $pyw -ArgumentList ('"' + (Join-Path $root 'editor_window.py') + '"'), 'http://127.0.0.1:8000/editor#conexion' -WorkingDirectory $root
+    } else {
+        Start-Process 'http://localhost:8000/editor#conexion'
     }
 })
 $mLog.Add_Click({ if (Test-Path $logFile) { Start-Process notepad.exe $logFile } })

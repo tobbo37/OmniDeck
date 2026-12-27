@@ -19,9 +19,32 @@ Recomendado: poné la red Wi-Fi como **Privada** y reservá una IP fija para la 
 | Editor de botones | Acceso directo **OmniDeck Editor**, `editor.bat`, o el icono de la bandeja → *Abrir editor de botones* (solo en la PC). |
 | Cerrar | Icono de la bandeja → *Salir*, o `detener.bat`. |
 | Actualizar | El icono de la bandeja avisa cuando hay versión nueva; un clic y se instala (tus botones y tu configuración no se tocan). También: bandeja → *Buscar actualizaciones*. |
+| **Desinstalar** | **`desinstalar.bat`** (pide administrador). Cierra todo, quita el inicio automático, el firewall y los accesos directos, guarda una copia de tus botones en el Escritorio si querés y borra la carpeta. No desinstala Python ni Equalizer APO. |
 | Si algo falla | `depurar.bat` arranca el servidor mostrando la consola; el registro está en `logs\servidor.log`. |
 
 Archivos del usuario que **nunca** se pisan al actualizar: `config.json`, `eq.json`, `static/icons/`, `scripts/`, `.venv/`, `LibreHardwareMonitor/`, `logs/`.
+
+## Qué podés hacer con los botones
+
+Todo se arma en el **editor** (acceso directo *OmniDeck Editor*) y se ve en el celular al tocar *Guardar*.
+
+- **Perfiles:** un desplegable con grupos de botones distintos (por ejemplo "Helldivers 2", "Stream", "Trabajo"). En el editor: barra *Perfil → + Perfil*. En el celular aparece una burbuja flotante (empieza arriba a la derecha) que abre un abanico de círculos, uno por perfil. Se arrastra con el dedo y se adhiere al borde más cercano, justo donde la sueltes; recuerda dónde la dejaste. Cada círculo muestra el ícono que le elijas en el editor (o la inicial del nombre). El perfil elegido lo recuerda el servidor. Cada perfil tiene su propio Mixer y Ecualizador.
+- **Carpetas:** un botón que abre otra pantalla de botones (con botón *Atrás* y el nombre de la carpeta, para que se note que estás adentro). Se crean con *Carpeta* y se pueden mover botones entre carpetas y perfiles desde el detalle del botón.
+- **Aspecto de cada botón:** el ícono puede ocupar todo el botón, y el nombre se puede ocultar, mover (arriba, centro, abajo) y cambiar de tamaño, color, tipografía, negrita y cursiva, con vista previa. Las tipografías salen de las que tenga el celular (Normal, con serifa, monoespaciada, condensada, gruesa).
+- **Íconos:** PNG, SVG, JPG, WEBP o **GIF animado** (hasta 2 MB), ordenados en **subcarpetas** (`static/icons/Juegos/Helldivers/…`). También se pueden usar los íconos que ya trae el deck (micrófono silenciado, auriculares silenciados, Mixer, etc.), para botones y para perfiles.
+- **Atajos de teclado** (da igual escribir `Alt`, `alt` o `ALT + TAB`; también se entienden nombres en español como `supr`, `mayus`, `intro`): *apretar y soltar*, *mantener apretado mientras tengas el dedo* (ideal para pulsar-para-hablar) o *alternar* (un toque aprieta, otro suelta). Si el celular se desconecta o se apaga la pantalla, la tecla se suelta sola.
+- **OBS Studio (sin plugins):** cambiar de escena, iniciar/parar grabación o transmisión, silenciar una fuente, guardar la repetición. Los botones se iluminan según el estado real de OBS. Se activa en OBS (*Herramientas → Configuración del servidor WebSocket*, OBS 28 o más nuevo) y en el editor (*Integraciones*). Es la misma conexión que usa el plugin oficial, así que no hay que instalar nada.
+- **Dirección para el celular:** en el editor (*Celular*), en el instalador y en el menú de la bandeja (*Copiar dirección para el celular* / *Ver dirección y código QR*). Si la PC tiene varias direcciones (VPN, WSL, máquinas virtuales), se muestran todas y la más probable va primera.
+
+### Nombres e iconos del Mixer
+
+El Mixer muestra el nombre real de cada programa, no el del `.exe`. Orden: el nombre que elijas vos → el nombre e icono que el propio programa declara en su sesión de audio (lo mismo que muestra el Mezclador de volumen de Windows) → (para `javaw`, `python`… que sirven para muchos juegos) el título de su ventana, por ejemplo "Minecraft 26.3" → el nombre que trae el propio `.exe` → el título de la ventana → el nombre del archivo. El icono sale de la ventana o del `.exe` y queda guardado en `cache/app_icons/` (la primera vez tarda un segundo en aparecer).
+
+Si un nombre sale mal, abrí `http://localhost:8000/api/mixer_debug` en la PC con el programa sonando: muestra de dónde sale cada dato. Para forzar un nombre, agregalo en `config.json`, dentro de `settings`:
+
+```json
+"app_names": { "javaw.exe": "Minecraft", "DBZK.exe": "Dragon Ball Z: Kakarot" }
+```
 
 ## Arquitectura
 
@@ -52,10 +75,12 @@ OmniDeck/
 ├─ abrir.bat               # <- el que se usa a diario (igual que el acceso directo del escritorio)
 ├─ instalar.bat / .ps1     # instalador de un clic
 ├─ detener.bat             # cierra servidor y bandeja
+├─ desinstalar.bat / .ps1  # desinstalador (con copia opcional de tu configuración)
 ├─ depurar.bat             # servidor con consola, para ver errores
 ├─ editor.bat              # editor en ventana propia (editor_window.py, pywebview)
 ├─ lanzador.vbs / .ps1     # busca actualizaciones, instala si se acepta y arranca todo
-├─ bandeja.ps1             # icono junto al reloj + servidor + aviso de versión nueva
+├─ bandeja.vbs / .ps1      # arranque sin ventanas: icono junto al reloj + servidor + aviso de versión nueva
+├─ CHANGELOG.md            # notas de cada versión (se copian a la Release de GitHub)
 ├─ fuente.bat / .ps1       # descarga la fuente del dashboard (Sometype Mono)
 ├─ omnideck.ico            # icono de accesos directos, bandeja y ventana del editor
 ├─ VERSION                 # versión instalada (se compara con la última Release)
@@ -66,6 +91,8 @@ OmniDeck/
 │  ├─ main.py              # FastAPI, WebSocket y bucles de fondo
 │  ├─ hub.py  config_store.py  actions.py  updater.py  weather.py  telemetry.py
 │  ├─ audio.py  media.py  comexec.py  comworker.py   # audio/media de Windows (COM) en un proceso aparte
+│  ├─ appinfo.py           # nombre e icono reales de cada programa del Mixer
+│  ├─ obs.py               # integración con OBS (WebSocket v5)
 │  ├─ spectrum.py          # espectro del mixer (WASAPI loopback + FFT)
 │  ├─ eqtools.py           # ecualizador (Equalizer APO)
 │  └─ memtools.py  procwatch.py   # liberar RAM / saber qué programas están abiertos
@@ -81,9 +108,11 @@ Instalación manual (sin `instalar.bat`): Python **3.11** (`winsdk` no tiene rue
 
 ### Publicar una versión
 
-1. Subí el número en `VERSION` (ej. `1.3.1`).
-2. `git commit -am "v1.3.1" && git tag v1.3.1 && git push && git push --tags`
-3. GitHub Actions (`.github/workflows/release.yml`) arma `OmniDeck.zip` y crea la Release. Falla si el tag no coincide con `VERSION` o si `config.json` / `eq.json` terminaron en el repo.
+1. Subí el número en `VERSION` (ej. `1.5.3`) y agregá su sección `## [1.5.3]` en `CHANGELOG.md`.
+2. `git commit -am "chore(release): v1.5.3" && git tag v1.5.3 && git push && git push --tags`
+3. GitHub Actions (`.github/workflows/release.yml`) arma `OmniDeck.zip` y crea la Release, con las notas del `CHANGELOG.md`. Falla si el tag no coincide con `VERSION` o si `config.json` / `eq.json` terminaron en el repo.
+
+Mensajes de commit: se usa el estilo `tipo: qué cambió` (`feat`, `fix`, `docs`, `chore`, `refactor`), en español y en presente.
 
 Si el repositorio cambia de nombre, actualizá `$Repo` en `lanzador.ps1` y `bandeja.ps1`.
 
@@ -146,11 +175,13 @@ Spotify: `{"type":"open_spotify"}` · `{"type":"spotify_media","cmd":"..."}` · 
 
 Diseño de pantalla: `{"type":"layout","layout":{...}}` · `{"type":"layout_reset"}` · `{"type":"open_editor"}` (abre el editor en la PC).
 
-Servidor → cliente, además de los anteriores: `spotify`, `sessions`, `mixer`, `spectrum`, `levels`, `eq`, `running`, `toast`, `update`, `app_output`.
+Perfiles, carpetas y atajos: `{"type":"profile","id":"<id del perfil o vacío>"}` · `{"type":"action_down","id":"<boton>"}` / `{"type":"action_up","id":"<boton>"}` (atajos en modo "mantener").
 
-API HTTP útil: `GET /api/update` (estado de actualizaciones; `?refresh=1` consulta GitHub de nuevo), `GET /api/config`, `GET /api/devices`, `GET /api/mixer`, `GET /api/eq`.
+Servidor → cliente, además de los anteriores: `obs` (estado de OBS), `spotify`, `sessions`, `mixer`, `spectrum`, `levels`, `eq`, `running`, `toast`, `update`, `app_output`.
 
-Acciones de botón (`action` en `config.json`): `system` (`cmd`: media_play_pause, media_next, media_prev, volume_up, volume_down, mute, mic_mute, cycle_output, cycle_input, open_spotify, free_ram, open_eq), `open_mixer`, `open_spotify`, `hotkey` (`keys`: "ctrl+shift+m"), `text`, `launch` (`path`, `args`), `url`, `script` (`file` dentro de `scripts/`), `delay` (`ms`), `macro` (`steps`: lista de acciones).
+API HTTP útil: `GET /api/network` (direcciones de la PC), `GET /api/qr?text=http://…` (QR en SVG), `GET /api/obs`, `GET/POST /api/icon_dirs`, `GET /api/update` (estado de actualizaciones; `?refresh=1` consulta GitHub de nuevo), `GET /api/config`, `GET /api/devices`, `GET /api/mixer`, `GET /api/eq`.
+
+Acciones de botón (`action` en `config.json`): `system` (`cmd`: media_play_pause, media_next, media_prev, volume_up, volume_down, mute, mic_mute, cycle_output, cycle_input, open_spotify, free_ram, open_eq), `open_mixer`, `open_spotify`, `folder` (con `items`), `obs` (`cmd`: scene, record_toggle, stream_toggle, mute_toggle, replay_save, replay_toggle), `hotkey` (`keys`: "ctrl+shift+m"; `mode`: tap, hold o toggle), `text`, `launch` (`path`, `args`), `url`, `script` (`file` dentro de `scripts/`), `delay` (`ms`), `macro` (`steps`: lista de acciones).
 
 ## Notas
 

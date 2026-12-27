@@ -229,7 +229,7 @@
         .pill-def { font-size: 10.5px; font-weight: 800; color: var(--blue); background: var(--bluebg); border-radius: 999px; padding: 4px 10px; }
 
         /* interruptor "Visible" */
-        .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+        .switch { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }   /* position: el input oculto se queda dentro de su interruptor (si no, al enfocarlo la ventana entera se desplazaba) */
         .switch input { position: absolute; opacity: 0; pointer-events: none; }
         .switch .track { width: 34px; height: 20px; border-radius: 999px; background: var(--hover); border: 1px solid var(--line); position: relative; transition: background 0.15s; flex-shrink: 0; }
         .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink2); transition: transform 0.15s, background 0.15s; }
@@ -284,6 +284,43 @@
             .back-btn { display: inline-flex; }
             .row-2 { grid-template-columns: 1fr; }
         }
+
+        /* ===== Perfiles, carpetas, aspecto, conexion, OBS ===== */
+        .navbar { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px; font-size: 12px; }
+        .navbar select, .navbar input[type=text], select.mini, input.mini { height: 28px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--ink); padding: 0 8px; font-size: 12px; min-width: 0; }
+        .navbar select { flex: 1 1 120px; max-width: 230px; }
+        .navbar input[type=text] { flex: 1 1 140px; }
+        .navbar .lbl { font-weight: 700; color: var(--ink2); }
+        .navbar .crumb { font-weight: 800; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .navbar.in-folder { background: var(--okbg); border-top: 1px solid var(--ok); border-bottom: 1px solid var(--ok); padding: 6px 12px; margin-bottom: 8px; }
+        .key.is-folder { position: relative; }
+        .key.is-folder::after { content: ""; position: absolute; right: 5px; top: 5px; width: 11px; height: 8px; border-radius: 2px 4px 2px 2px; background: var(--ok); pointer-events: none; }
+        .pv-host { margin: 4px 0 12px; }
+        .pv-key { position: relative; width: 88px; height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; border: 2px solid var(--line); border-radius: 9px; background: var(--soft); overflow: hidden; }
+        .pv-key img { width: 28px; height: 28px; object-fit: contain; pointer-events: none; }
+        .pv-key.fill { padding: 0; }
+        .pv-key.fill img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .pv-key .pv-ic svg { width: 29px; height: 29px; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+        .pv-cap { font-size: 8.5px; font-weight: 600; line-height: 1.12; text-align: center; max-width: 100%; overflow: hidden; color: var(--ink); }
+        .pv-cap.top { order: -1; }
+        .pv-cap.center { position: absolute; left: 3px; right: 3px; top: 50%; transform: translateY(-50%); z-index: 1; }
+        .pv-cap.off { display: none; }
+        .pv-key.fill .pv-cap { position: absolute; left: 3px; right: 3px; z-index: 1; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.75); }
+        .pv-key.fill .pv-cap.top { top: 4px; }
+        .pv-key.fill .pv-cap.bottom { bottom: 4px; }
+        .style-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+        .style-row > label.t { width: 96px; font-size: 12px; font-weight: 700; flex: none; }
+        .style-row input[type=range] { flex: 1; min-width: 90px; }
+        .conn-box { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+        .conn-url { font-size: 22px; font-weight: 800; letter-spacing: .2px; user-select: text; -webkit-user-select: text; word-break: break-all; }
+        .conn-qr { width: 150px; height: 150px; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 6px; }
+        .conn-others { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .conn-others .btn.sel { border-color: var(--ok); background: var(--okbg); }
+        .obs-status { font-size: 12.5px; font-weight: 700; padding: 8px 10px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); }
+        .obs-status.ok { background: var(--okbg); border-color: var(--ok); }
+        .obs-status.err { background: var(--redbg); border-color: var(--redline); }
+        .pf-thumb { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: var(--soft); border: 1px solid var(--line); flex: none; }
+        .icon-newdir { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
     </style>
 </head>
 
@@ -317,6 +354,10 @@
                     <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5" /><path d="M11 18h2" /></svg>
                     <span>Celular</span>
                 </button>
+                <button type="button" class="nav-item" data-page="obs" onclick="showPage('obs')">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M10 9.5l5 2.5-5 2.5z" /></svg>
+                    <span>Integraciones</span>
+                </button>
                 <div class="nav-sep"></div>
                 <div class="nav-note">Los cambios se aplican en el deck al tocar <b>Guardar</b>.</div>
             </nav>
@@ -328,8 +369,8 @@
                         <div class="md-list">
                             <div class="md-list-head">
                                 <h1>Botones del deck</h1>
-                                <button type="button" class="btn btn-primary btn-small" onclick="addButton()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Agregar</button>
                             </div>
+                            <div id="navBar" class="navbar"></div>
                             <div class="md-list-help">Así se ve tu deck. Tocá una tecla para editarla.</div>
                             <div class="list-scroll">
                                 <div class="deck-frame"><div id="buttonsList" class="deck"></div></div>
@@ -424,9 +465,46 @@
                     </div>
                 </section>
 
+                <!-- INTEGRACIONES -->
+                <section id="page-obs" class="page pane">
+                    <div class="page-inner">
+                        <div class="page-head">
+                            <h1>Integraciones</h1>
+                            <p>Controlá otros programas desde los botones del deck, sin instalar plugins.</p>
+                        </div>
+                        <div class="card">
+                            <h2>OBS Studio</h2>
+                            <p class="sub">Cambiar de escena, grabar, transmitir y silenciar fuentes. Los botones se iluminan solos según lo que pasa en OBS.</p>
+                            <label class="switch" style="margin-bottom:12px"><input id="obsEnabled" type="checkbox" /><span class="track"></span>Conectar con OBS</label>
+                            <div class="row-2">
+                                <div class="field">
+                                    <label for="obsHost">Dirección</label>
+                                    <input id="obsHost" type="text" placeholder="127.0.0.1" />
+                                </div>
+                                <div class="field">
+                                    <label for="obsPort">Puerto</label>
+                                    <input id="obsPort" type="number" min="1" max="65535" placeholder="4455" />
+                                </div>
+                            </div>
+                            <div class="field">
+                                <label for="obsPass">Contraseña (la que pusiste en OBS)</label>
+                                <input id="obsPass" type="text" placeholder="Dejar vacío si OBS no tiene contraseña" autocomplete="off" />
+                            </div>
+                            <div id="obsStatus" class="obs-status"></div>
+                            <div class="hint" style="margin-top:10px"><b>En OBS (versión 28 o más nueva):</b> Herramientas → Configuración del servidor WebSocket → activar “Habilitar servidor WebSocket”. Ahí también elegís la contraseña. Después tocá <b>Guardar</b> acá.</div>
+                            <div id="obsScenes" class="hint"></div>
+                        </div>
+                    </div>
+                </section>
+
                 <!-- CELULAR -->
                 <section id="page-phone" class="page pane">
                     <div class="page-inner">
+                        <div class="card">
+                            <h2>Dirección para abrir OmniDeck en el celular</h2>
+                            <p class="sub">El celular y esta PC tienen que estar en la misma red Wi-Fi. Escribí la dirección en el navegador del celular o escaneá el código QR.</p>
+                            <div id="connBox" class="conn-box"><span class="hint">Buscando la dirección de esta PC…</span></div>
+                        </div>
                         <div class="page-head">
                             <h1>Pantalla del celular</h1>
                             <p>El orden y la forma de las secciones se cambian <b>desde el celular</b>: mantené apretada cualquier sección y se activa el modo edición.</p>
@@ -470,6 +548,154 @@
             var selIdx = 0;
             var statusTimer = 0;
 
+            // ---------- Perfiles y carpetas: la lista que se está editando ahora ----------
+            var navProfile = "";        // "" = perfil principal
+            var navPath = [];           // ids de las carpetas por las que se entró
+            var navAsk = null;          // pregunta de nombre en la barra (perfil nuevo / renombrar)
+            var netInfo = null, iconDirs = [];
+            var obsInfo = { connected: false, enabled: false, error: "", scene: "", scenes: [], inputs: [] };
+
+            function profileById(id) {
+                var ps = configData.profiles || [];
+                for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i];
+                return null;
+            }
+            function topList() {
+                if (navProfile) {
+                    var p = profileById(navProfile);
+                    if (p) { if (!Array.isArray(p.buttons)) p.buttons = []; return p.buttons; }
+                    navProfile = ""; navPath = [];
+                }
+                if (!Array.isArray(configData.buttons)) configData.buttons = [];
+                return configData.buttons;
+            }
+            function navFolders() {
+                var list = topList(), out = [];
+                for (var i = 0; i < navPath.length; i++) {
+                    var f = null;
+                    for (var j = 0; j < list.length; j++) {
+                        if (list[j].id === navPath[i] && list[j].action && list[j].action.type === "folder") { f = list[j]; break; }
+                    }
+                    if (!f) { navPath = navPath.slice(0, i); break; }
+                    if (!Array.isArray(f.items)) f.items = [];
+                    out.push(f);
+                    list = f.items;
+                }
+                return out;
+            }
+            function curList() { var fs = navFolders(); return fs.length ? fs[fs.length - 1].items : topList(); }
+            // Recorre todas las listas: perfil principal, otros perfiles y carpetas (fn(lista, idPerfil, ruta, nombre))
+            function eachList(fn) {
+                function walk(list, prof, path, label) {
+                    fn(list, prof, path, label);
+                    list.forEach(function (b) {
+                        if (b && b.action && b.action.type === "folder") {
+                            if (!Array.isArray(b.items)) b.items = [];
+                            walk(b.items, prof, path.concat(b.id), label + " › " + (b.label || "Carpeta"));
+                        }
+                    });
+                }
+                if (!Array.isArray(configData.buttons)) configData.buttons = [];
+                walk(configData.buttons, "", [], configData.main_name || "Principal");
+                (configData.profiles || []).forEach(function (p) {
+                    if (!Array.isArray(p.buttons)) p.buttons = [];
+                    walk(p.buttons, p.id, [], p.name || "Perfil");
+                });
+            }
+            function insideOf(b, list) {      // true si la lista está dentro del botón-carpeta b
+                if (!b || !Array.isArray(b.items)) return false;
+                if (b.items === list) return true;
+                return b.items.some(function (c) { return insideOf(c, list); });
+            }
+            function enterFolder(id) {
+                navPath.push(id);
+                selIdx = 0;
+                $("md").classList.remove("detail-open");
+                renderButtons();
+            }
+            var FONT_LIST = [["sans", "Normal"], ["serif", "Con serifa"], ["mono", "Monoespaciada"], ["condensed", "Condensada"], ["display", "Gruesa (títulos)"]];
+            var FONT_STACKS = {
+                serif: '"Noto Serif", Georgia, "Times New Roman", serif',
+                mono: 'ui-monospace, "Droid Sans Mono", "Roboto Mono", Consolas, monospace',
+                condensed: '"Roboto Condensed", "sans-serif-condensed", "Arial Narrow", sans-serif',
+                display: 'Impact, "sans-serif-black", "Arial Black", sans-serif'
+            };
+            var OBS_CMDS = [["scene", "Cambiar a una escena"], ["record_toggle", "Iniciar / parar la grabación"], ["stream_toggle", "Iniciar / parar la transmisión"],
+                ["mute_toggle", "Silenciar / activar una fuente de audio"], ["replay_save", "Guardar la repetición instantánea"], ["replay_toggle", "Activar / apagar la repetición instantánea"]];
+            // Íconos que ya trae el deck (los mismos de los botones de fábrica): se guardan como "builtin:<nombre>"
+            var BUILTIN_ICONS = [["mic", "Micrófono"], ["micoff", "Micrófono silenciado"], ["volume", "Volumen"], ["mute", "Auriculares silenciados (ensordecer)"],
+                ["headphones", "Auriculares"], ["media", "Reproductor"], ["sliders", "Mixer"], ["spotify", "Spotify"], ["app", "Programa"], ["globe", "Internet"],
+                ["keyboard", "Teclado"], ["terminal", "Terminal"], ["text", "Texto"], ["bolt", "Rayo"], ["eq", "Ecualizador"], ["ram", "Memoria RAM"],
+                ["folder", "Carpeta"], ["scene", "Escena (video)"], ["rec", "Grabar"], ["stream", "Transmitir"], ["replay", "Repetición"]];
+            function isBuiltinIcon(ic) { return typeof ic === "string" && ic.indexOf("builtin:") === 0; }
+            function builtinUri(kind) {
+                var sv = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#66788D" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+                    + (KEY_SVG[kind] || KEY_SVG.bolt) + "</svg>";
+                return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(sv);
+            }
+            function iconSrc(ic) { return isBuiltinIcon(ic) ? builtinUri(ic.slice(8)) : ic; }
+            // Opciones de íconos para un <select>: los del deck y los archivos, agrupados por carpeta
+            function appendIconGroups(sel, current) {
+                var bg = document.createElement("optgroup");
+                bg.label = "Íconos del deck";
+                BUILTIN_ICONS.forEach(function (o) {
+                    var op = document.createElement("option");
+                    op.value = "builtin:" + o[0]; op.textContent = o[1];
+                    if (current === op.value) op.selected = true;
+                    bg.appendChild(op);
+                });
+                sel.appendChild(bg);
+                var byDir = {}, order = [];
+                var all = availableIcons.slice();
+                if (current && !isBuiltinIcon(current) && all.indexOf(current) === -1) all.unshift(current);
+                all.forEach(function (ic) {
+                    var rel = ic.replace("/icons/", ""), cut = rel.lastIndexOf("/");
+                    var dir = cut >= 0 ? rel.slice(0, cut) : "";
+                    (byDir[dir] = byDir[dir] || []).push([ic, cut >= 0 ? rel.slice(cut + 1) : rel]);
+                    if (order.indexOf(dir) === -1) order.push(dir);
+                });
+                order.sort(function (x, y) { return x === "" ? -1 : (y === "" ? 1 : x.localeCompare(y)); });
+                order.forEach(function (dir) {
+                    var host = sel;
+                    if (dir) { host = document.createElement("optgroup"); host.label = "Carpeta: " + dir; sel.appendChild(host); }
+                    byDir[dir].forEach(function (pr) {
+                        var op = document.createElement("option");
+                        op.value = pr[0]; op.textContent = pr[1];
+                        if (current === pr[0]) op.selected = true;
+                        host.appendChild(op);
+                    });
+                });
+            }
+            function applyCaptionStyle(el, ts) {
+                ts = ts || {};
+                if (typeof ts.size === "number" && ts.size >= 6 && ts.size <= 40) el.style.fontSize = ts.size + "px";
+                if (/^#[0-9a-fA-F]{6}$/.test(ts.color || "")) el.style.color = ts.color;
+                if (ts.font && FONT_STACKS[ts.font]) el.style.fontFamily = FONT_STACKS[ts.font];
+                if (ts.bold) el.style.fontWeight = "800";
+                if (ts.italic) el.style.fontStyle = "italic";
+            }
+            function previewTile(b) {
+                var ts = b.text || {};
+                var k = document.createElement("div");
+                k.className = "pv-key" + (b.icon && b.fit === "fill" && !isBuiltinIcon(b.icon) ? " fill" : "");
+                if (b.icon) {
+                    var im = document.createElement("img");
+                    im.src = iconSrc(b.icon); im.alt = "";
+                    k.appendChild(im);
+                } else {
+                    var sp = document.createElement("span");
+                    sp.className = "pv-ic";
+                    sp.innerHTML = svgMarkup(defaultKind(b));
+                    k.appendChild(sp);
+                }
+                var c = document.createElement("span");
+                c.className = "pv-cap " + (ts.pos === "top" ? "top" : (ts.pos === "center" ? "center" : "bottom")) + (ts.show === false ? " off" : "");
+                c.textContent = b.label || "Botón";
+                applyCaptionStyle(c, ts);
+                k.appendChild(c);
+                return k;
+            }
+
             var TYPES = [
                 { v: "launch", t: "Abrir programa o archivo" },
                 { v: "hotkey", t: "Atajo de teclado" },
@@ -477,8 +703,10 @@
                 { v: "script", t: "Ejecutar script (carpeta scripts/)" },
                 { v: "text", t: "Escribir texto" },
                 { v: "system", t: "Comando del sistema" },
-                { v: "open_spotify", t: "Abrir Spotify + Mixer" },
-                { v: "open_mixer", t: "Abrir el Mixer" },
+                { v: "open_spotify", t: "Abrir Spotify + Mixer", hidden: true },
+                { v: "open_mixer", t: "Abrir el Mixer", hidden: true },
+                { v: "folder", t: "Carpeta (abre otra pantalla de botones)" },
+                { v: "obs", t: "OBS: escenas, grabar, transmitir…" },
                 { v: "json", t: "Avanzado (JSON / macro)" }
             ];
             var SYSTEM_CMDS = [
@@ -506,7 +734,12 @@
                 text: '<path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/>',
                 bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
                 eq: '<path d="M5 20V10M12 20V4M19 20V13"/><circle cx="5" cy="8" r="2.4" fill="#fff"/><circle cx="12" cy="7" r="2.4" fill="#fff"/><circle cx="19" cy="11" r="2.4" fill="#fff"/>',
-                ram: '<rect x="2.5" y="7" width="19" height="9" rx="1.5"/><path d="M6 16v2.5M10 16v2.5M14 16v2.5M18 16v2.5M6.5 10.5h3M11 10.5h3M15.5 10.5h2"/>'
+                ram: '<rect x="2.5" y="7" width="19" height="9" rx="1.5"/><path d="M6 16v2.5M10 16v2.5M14 16v2.5M18 16v2.5M6.5 10.5h3M11 10.5h3M15.5 10.5h2"/>',
+                folder: '<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+                scene: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5l5 2.5-5 2.5z"/>',
+                rec: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6" fill="#E5484D" stroke="none"/>',
+                stream: '<circle cx="12" cy="12" r="2"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.5 4.5a10.6 10.6 0 0 0 0 15M19.5 4.5a10.6 10.6 0 0 1 0 15"/>',
+                replay: '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4.5h4.5"/><path d="M10.5 9.5l4 2.5-4 2.5z"/>'
             };
 
             function defaultKind(b) {
@@ -524,6 +757,8 @@
                     if (c.indexOf("media") === 0) return "media";
                     return "bolt";
                 }
+                if (t === "folder") return "folder";
+                if (t === "obs") return ({ scene: "scene", record_toggle: "rec", stream_toggle: "stream", mute_toggle: "micoff", replay_save: "replay", replay_toggle: "replay" })[c] || "scene";
                 if (t === "launch") return "app";
                 if (t === "url") return "globe";
                 if (t === "hotkey") return "keyboard";
@@ -659,6 +894,8 @@
                     case "system": return { type: "system", cmd: "media_play_pause" };
                     case "open_spotify": return { type: "open_spotify" };
                     case "open_mixer": return { type: "open_mixer" };
+                    case "folder": return { type: "folder" };
+                    case "obs": return { type: "obs", cmd: "scene", scene: (obsInfo.scenes || [])[0] || "" };
                     default: return { type: "macro", steps: [{ type: "hotkey", keys: "windows+d" }, { type: "delay", ms: 300 }] };
                 }
             }
@@ -672,7 +909,7 @@
             function summaryOf(b) {
                 var a = b.action || {}, k = kindOf(b);
                 if (k === "launch") return a.path ? baseName(a.path) : "Falta elegir el programa";
-                if (k === "hotkey") return a.keys ? "Atajo: " + a.keys : "Falta escribir el atajo";
+                if (k === "hotkey") return a.keys ? "Atajo: " + a.keys + (a.mode === "hold" ? " (mantener)" : (a.mode === "toggle" ? " (alternar)" : "")) : "Falta escribir el atajo";
                 if (k === "url") return a.url && a.url !== "https://" ? a.url.replace(/^https?:\/\//i, "") : "Falta la dirección";
                 if (k === "script") return a.file ? "Script: " + a.file : "Falta elegir el script";
                 if (k === "text") return a.text ? "Escribe: " + a.text : "Falta el texto";
@@ -681,6 +918,11 @@
                     if (a.cmd === "free_ram") return "Libera la RAM";
                     for (var i = 0; i < SYSTEM_CMDS.length; i++) if (SYSTEM_CMDS[i][0] === a.cmd) return SYSTEM_CMDS[i][1];
                     return "Comando del sistema";
+                }
+                if (k === "folder") return "Carpeta · " + ((b.items || []).length) + ((b.items || []).length === 1 ? " botón" : " botones");
+                if (k === "obs") {
+                    for (var oi = 0; oi < OBS_CMDS.length; oi++) if (OBS_CMDS[oi][0] === a.cmd) return "OBS: " + (a.cmd === "scene" ? (a.scene || "falta elegir la escena") : (a.cmd === "mute_toggle" ? "silenciar " + (a.input || "falta elegir la fuente") : OBS_CMDS[oi][1]));
+                    return "OBS";
                 }
                 if (k === "open_spotify") return "Abre Spotify + Mixer";
                 if (k === "open_mixer") return "Abre el Mixer";
@@ -695,6 +937,8 @@
                 if (a.type === "url" && !/^https?:\/\/.+/i.test(String(a.url || ""))) return "main";
                 if (a.type === "script" && !a.file) return "main";
                 if (a.type === "text" && !a.text) return "main";
+                if (a.type === "obs" && a.cmd === "scene" && !String(a.scene || "").trim()) return "main";
+                if (a.type === "obs" && a.cmd === "mute_toggle" && !String(a.input || "").trim()) return "main";
                 return "";
             }
 
@@ -808,7 +1052,7 @@
                 box.className = cls;
                 if (b.icon) {
                     var im = document.createElement("img");
-                    im.src = b.icon; im.alt = "";
+                    im.src = iconSrc(b.icon); im.alt = "";
                     box.appendChild(im);
                 } else {
                     box.innerHTML = svgMarkup(defaultKind(b));
@@ -821,7 +1065,8 @@
 
             function renderList() {
                 var list = $("buttonsList");
-                var btns = configData.buttons || [];
+                renderNavBar();
+                var btns = curList();
                 var cols = Number($("gridCols").value) || 4;
                 var rows = Number(configData.settings && configData.settings.grid && configData.settings.grid.rows) || 2;
                 var vis = 0;
@@ -833,6 +1078,10 @@
                     var k = document.createElement("div");
                     k.className = "key" + (idx === selIdx ? " active" : "") + (b.enabled === false ? " off" : "");
                     k.setAttribute("data-idx", idx);
+                    if (b.action && b.action.type === "folder") {
+                        k.classList.add("is-folder");
+                        k.addEventListener("dblclick", function () { enterFolder(b.id); });
+                    }
                     k.setAttribute("role", "button");
                     k.tabIndex = 0;
                     k.title = (b.label || "Sin nombre") + " · " + summaryOf(b) + (b.enabled === false ? " (oculto)" : "");
@@ -844,7 +1093,7 @@
 
                     if (b.icon) {
                         var im = document.createElement("img");
-                        im.src = b.icon; im.alt = ""; im.draggable = false;
+                        im.src = iconSrc(b.icon); im.alt = ""; im.draggable = false;
                         k.appendChild(im);
                     } else {
                         var lt = document.createElement("span");
@@ -854,7 +1103,7 @@
                     }
                     var nm = document.createElement("span");
                     nm.className = "k-name";
-                    nm.textContent = b.label || "Sin nombre";
+                    nm.textContent = (b.label || "Sin nombre") + (b.action && b.action.type === "folder" ? " (" + (b.items || []).length + ")" : "");
                     k.appendChild(nm);
 
                     if (missingOf(b)) {
@@ -924,7 +1173,7 @@
                 if (!t || !t.closest) return -1;
                 var k = t.closest(".key[data-idx]");
                 if (k) return Number(k.getAttribute("data-idx"));
-                if (t.closest(".key-add, .key-empty")) return (configData.buttons || []).length - 1; // soltar al final
+                if (t.closest(".key-add, .key-empty")) return curList().length - 1; // soltar al final
                 return -1;
             }
             function endDrag(commit) {
@@ -938,7 +1187,7 @@
                 justDragged = true;
                 setTimeout(function () { justDragged = false; }, 60);
                 if (commit && st.target >= 0 && st.target !== st.idx) {
-                    var a = configData.buttons;
+                    var a = curList();
                     var item = a.splice(st.idx, 1)[0];
                     a.splice(st.target, 0, item);
                     selIdx = st.target;
@@ -985,7 +1234,7 @@
             function renderDetail() {
                 var box = $("buttonDetail");
                 box.innerHTML = "";
-                var btns = configData.buttons || [];
+                var btns = curList();
                 if (!btns.length) {
                     var em = document.createElement("div");
                     em.className = "empty";
@@ -1058,12 +1307,14 @@
                     tools.appendChild(pd);
                 } else {
                     tools.appendChild(smallBtn("Eliminar", "btn-danger", function () {
-                        if (confirm("¿Eliminar el botón “" + (b.label || "sin nombre") + "”?")) {
-                            configData.buttons.splice(idx, 1);
-                            selIdx = Math.max(0, Math.min(idx, configData.buttons.length - 1));
+                        var nIn = b.action && b.action.type === "folder" ? (b.items || []).length : 0;
+                        if (confirm("¿Eliminar " + (nIn ? "la carpeta" : "el botón") + " “" + (b.label || "sin nombre") + "”" + (nIn ? " y los " + nIn + " botones de adentro" : "") + "?")) {
+                            var lst = curList();
+                            lst.splice(idx, 1);
+                            selIdx = Math.max(0, Math.min(idx, lst.length - 1));
                             markDirty();
                             renderButtons();
-                            if (!configData.buttons.length) $("md").classList.remove("detail-open");
+                            if (!lst.length) $("md").classList.remove("detail-open");
                         }
                     }));
                 }
@@ -1101,6 +1352,7 @@
 
                 var selType = document.createElement("select");
                 TYPES.forEach(function (ti) {
+                    if (ti.hidden && ti.v !== kind) return;   // opciones retiradas del menu: solo se ven si el boton ya las usa
                     var op = document.createElement("option");
                     op.value = ti.v;
                     op.textContent = ti.t;
@@ -1108,7 +1360,11 @@
                     selType.appendChild(op);
                 });
                 selType.onchange = function () {
+                    if (kind === "folder" && (b.items || []).length && selType.value !== "folder") {
+                        if (!confirm("Esta carpeta tiene " + b.items.length + " botones. Si cambiás el tipo, se pierden. ¿Seguir?")) { selType.value = "folder"; return; }
+                    }
                     b.action = defaultAction(selType.value);
+                    if (selType.value === "folder") { if (!Array.isArray(b.items)) b.items = []; } else { delete b.items; }
                     markDirty();
                     renderButtons();
                 };
@@ -1151,6 +1407,16 @@
                 } else if (kind === "hotkey") {
                     g1.appendChild(field("Atajo", textInput(act.keys, function (v) { act.keys = v; }, "ctrl+shift+m", "main"),
                         "Teclas unidas con +, por ejemplo windows+d o ctrl+alt+supr."));
+                    var hm = document.createElement("select");
+                    [["tap", "Apretar y soltar (lo normal)"], ["hold", "Mantener apretado mientras tengas el dedo en el botón"], ["toggle", "Alternar: un toque aprieta, el siguiente suelta"]].forEach(function (o) {
+                        var op = document.createElement("option");
+                        op.value = o[0]; op.textContent = o[1];
+                        if ((act.mode || "tap") === o[0]) op.selected = true;
+                        hm.appendChild(op);
+                    });
+                    hm.onchange = function () { if (hm.value === "tap") delete act.mode; else act.mode = hm.value; markDirty(); renderList(); };
+                    g1.appendChild(field("Cómo se aprieta", hm,
+                        "“Mantener” sirve para hablar por radio o para teclas que hay que sostener. Si el celular se desconecta, la tecla se suelta sola."));
                 } else if (kind === "url") {
                     g1.appendChild(field("Dirección web", textInput(act.url, function (v) { act.url = v; }, "https://…", "main")));
                 } else if (kind === "script") {
@@ -1199,9 +1465,55 @@
                     p2.className = "hint";
                     p2.textContent = "Abre el Mixer (programas con audio, volumen y reproductor de cada uno).";
                     g1.appendChild(p2);
+                } else if (kind === "folder") {
+                    var nIt = (b.items || []).length;
+                    var pf = document.createElement("div");
+                    pf.className = "hint";
+                    pf.textContent = "Esta carpeta tiene " + nIt + (nIt === 1 ? " botón" : " botones") + ". En el celular, al tocarla se abre otra pantalla con sus botones y un botón para volver.";
+                    g1.appendChild(pf);
+                    var fo = document.createElement("div");
+                    fo.className = "icon-tools";
+                    fo.appendChild(smallBtn("Abrir carpeta ›", "btn-primary", function () { enterFolder(b.id); }));
+                    g1.appendChild(fo);
+                } else if (kind === "obs") {
+                    var ocmd = document.createElement("select");
+                    OBS_CMDS.forEach(function (c) {
+                        var op = document.createElement("option");
+                        op.value = c[0]; op.textContent = c[1];
+                        if (c[0] === act.cmd) op.selected = true;
+                        ocmd.appendChild(op);
+                    });
+                    ocmd.onchange = function () {
+                        act.cmd = ocmd.value;
+                        if (act.cmd !== "scene") delete act.scene;
+                        if (act.cmd !== "mute_toggle") delete act.input;
+                        if (act.cmd === "scene" && !act.scene) act.scene = (obsInfo.scenes || [])[0] || "";
+                        markDirty(); renderButtons();
+                    };
+                    g1.appendChild(field("Qué hace en OBS", ocmd));
+                    var obsPicker = function (labelText, items, cur, setter, ph) {
+                        if (!items.length) return field(labelText, textInput(cur, setter, ph, "main"));
+                        var sl = document.createElement("select");
+                        var list2 = items.slice();
+                        if (cur && list2.indexOf(cur) === -1) list2.unshift(cur);
+                        list2.forEach(function (n) {
+                            var op = document.createElement("option");
+                            op.value = n; op.textContent = n;
+                            if (n === cur) op.selected = true;
+                            sl.appendChild(op);
+                        });
+                        sl.onchange = function () { setter(sl.value); markDirty(); renderList(); };
+                        return field(labelText, sl);
+                    };
+                    if (act.cmd === "scene") g1.appendChild(obsPicker("Escena", obsInfo.scenes || [], act.scene, function (v) { act.scene = v; }, "Nombre exacto de la escena"));
+                    if (act.cmd === "mute_toggle") g1.appendChild(obsPicker("Fuente de audio", obsInfo.inputs || [], act.input, function (v) { act.input = v; }, "Nombre exacto de la fuente"));
+                    var oh = document.createElement("div");
+                    oh.className = "hint";
+                    oh.textContent = obsInfo.connected ? "OBS conectado: las escenas y fuentes salen de tu OBS." : "OBS no está conectado. Activalo en Integraciones (menú de la izquierda) para elegir escenas de una lista.";
+                    g1.appendChild(oh);
                 }
 
-                if (kind !== "open_mixer" && kind !== "open_spotify") {
+                if (kind !== "open_mixer" && kind !== "open_spotify" && kind !== "folder") {
                     var foot = document.createElement("div");
                     foot.className = "icon-tools";
                     foot.appendChild(smallBtn("▶ Probar este botón", "", function () {
@@ -1215,27 +1527,19 @@
                 inner.appendChild(g1);
 
                 // ===== 2. Ícono =====
-                var g2 = group("2", "Ícono", "La imagen que se ve en el botón del deck.");
+                var g2 = group("2", "Ícono", "La imagen del botón. Puede ser un GIF animado (máx. 2 MB). Podés ordenar tus imágenes en carpetas.");
                 var rowIcon = document.createElement("div");
                 rowIcon.className = "icon-row";
                 var thumb = document.createElement("img");
                 thumb.className = "icon-thumb";
-                thumb.src = b.icon || defaultIconUri(b);
+                thumb.src = b.icon ? iconSrc(b.icon) : defaultIconUri(b);
                 thumb.alt = "";
                 var selIcon = document.createElement("select");
                 var eo = document.createElement("option");
                 eo.value = "";
                 eo.textContent = "Predeterminado (el del deck)";
                 selIcon.appendChild(eo);
-                var all = availableIcons.slice();
-                if (b.icon && all.indexOf(b.icon) === -1) all.unshift(b.icon);
-                all.forEach(function (ic) {
-                    var op = document.createElement("option");
-                    op.value = ic;
-                    op.textContent = ic.replace("/icons/", "");
-                    if (b.icon === ic) op.selected = true;
-                    selIcon.appendChild(op);
-                });
+                appendIconGroups(selIcon, b.icon);
                 selIcon.onchange = function () { b.icon = selIcon.value; markDirty(); renderButtons(); };
                 rowIcon.appendChild(thumb);
                 rowIcon.appendChild(selIcon);
@@ -1243,14 +1547,49 @@
 
                 var itools = document.createElement("div");
                 itools.className = "icon-tools";
+                var upDir = document.createElement("select");
+                upDir.className = "mini";
+                upDir.title = "Carpeta donde se guarda la imagen que subas";
+                var fillDirs = function (selected) {
+                    upDir.innerHTML = "";
+                    [["", "Guardar en: (sin carpeta)"]].concat(iconDirs.map(function (d) { return [d, "Guardar en: " + d]; })).concat([["__new__", "Nueva carpeta…"]]).forEach(function (o) {
+                        var op = document.createElement("option");
+                        op.value = o[0]; op.textContent = o[1];
+                        upDir.appendChild(op);
+                    });
+                    upDir.value = selected || "";
+                };
+                fillDirs("");
+                var newRow = document.createElement("div");
+                newRow.className = "icon-newdir hidden";
+                var newInp = document.createElement("input");
+                newInp.type = "text"; newInp.className = "mini"; newInp.style.flex = "1";
+                newInp.placeholder = "Nombre de la carpeta (ej: Juegos o Juegos/Helldivers)";
+                newRow.appendChild(newInp);
+                newRow.appendChild(smallBtn("Crear", "btn-primary", function () {
+                    var nm = newInp.value.trim();
+                    if (!nm) return;
+                    api("/api/icon_dirs", "POST", { name: nm }).then(function (res) {
+                        if (iconDirs.indexOf(res.dir) === -1) iconDirs.push(res.dir);
+                        iconDirs.sort();
+                        fillDirs(res.dir);
+                        newRow.classList.add("hidden");
+                        newInp.value = "";
+                        setStatus("Carpeta de íconos creada");
+                    }).catch(function (e) { setStatus(e.message, true); });
+                }));
+                newRow.appendChild(smallBtn("Cancelar", "", function () { newRow.classList.add("hidden"); fillDirs(""); }));
+                upDir.onchange = function () { if (upDir.value === "__new__") { newRow.classList.remove("hidden"); newInp.focus(); } };
+
                 var fileInp = document.createElement("input");
                 fileInp.type = "file";
-                fileInp.accept = ".png,.svg,.jpg,.jpeg,.webp";
+                fileInp.accept = ".png,.svg,.jpg,.jpeg,.webp,.gif";
                 fileInp.style.display = "none";
                 fileInp.onchange = function () {
                     if (!fileInp.files || !fileInp.files[0]) return;
                     var fd = new FormData();
                     fd.append("file", fileInp.files[0]);
+                    fd.append("dir", upDir.value === "__new__" ? "" : upDir.value);
                     fetch("/api/icons", { method: "POST", body: fd })
                         .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || "Error"); return j; }); })
                         .then(function (res) {
@@ -1262,7 +1601,8 @@
                         })
                         .catch(function (e) { setStatus("No se pudo subir el ícono: " + e.message, true); });
                 };
-                itools.appendChild(smallBtn("Subir imagen…", "", function () { fileInp.click(); }, "PNG, SVG, JPG o WEBP (máx. 512 KB)"));
+                itools.appendChild(smallBtn("Agregar imagen o GIF…", "", function () { fileInp.click(); }, "PNG, SVG, JPG, WEBP (máx. 512 KB) o GIF animado (máx. 2 MB)"));
+                itools.appendChild(upDir);
                 if (kind === "launch") {
                     itools.appendChild(smallBtn("Usar ícono del programa", "", function () {
                         if (!act.path) { setStatus("Primero elegí la ruta del programa", true); return; }
@@ -1280,12 +1620,107 @@
                 }
                 itools.appendChild(fileInp);
                 g2.appendChild(itools);
+                g2.appendChild(newRow);
+
+                var fitSw = document.createElement("label");
+                fitSw.className = "switch";
+                fitSw.style.marginTop = "10px";
+                var fitChk = document.createElement("input");
+                fitChk.type = "checkbox";
+                fitChk.checked = b.fit === "fill";
+                fitChk.onchange = function () { if (fitChk.checked) b.fit = "fill"; else delete b.fit; markDirty(); refreshPreview(); };
+                var fitTr = document.createElement("span");
+                fitTr.className = "track";
+                fitSw.appendChild(fitChk);
+                fitSw.appendChild(fitTr);
+                fitSw.appendChild(document.createTextNode("El ícono ocupa todo el botón"));
+                g2.appendChild(fitSw);
                 inner.appendChild(g2);
+
+                // ===== 3. Aspecto del texto =====
+                var gs = group("3", "Aspecto del texto", "Dónde va el nombre del botón y cómo se ve. La vista previa es aproximada: el celular usa sus propias fuentes.");
+                var pvHost = document.createElement("div");
+                pvHost.className = "pv-host";
+                gs.appendChild(pvHost);
+                function refreshPreview() { pvHost.innerHTML = ""; pvHost.appendChild(previewTile(b)); }
+                function T() { return b.text || (b.text = {}); }
+                function styleChanged() {
+                    var t = b.text;
+                    if (t) {
+                        Object.keys(t).forEach(function (k) { if (t[k] === undefined || t[k] === "" || t[k] === null) delete t[k]; });
+                        if (!Object.keys(t).length) delete b.text;
+                    }
+                    markDirty();
+                    refreshPreview();
+                }
+                function srow(labelText, ctrls) {
+                    var r = document.createElement("div");
+                    r.className = "style-row";
+                    var l = document.createElement("label");
+                    l.className = "t";
+                    l.textContent = labelText;
+                    r.appendChild(l);
+                    ctrls.forEach(function (c) { r.appendChild(c); });
+                    gs.appendChild(r);
+                }
+                function toggleSw(text, checked, onChange) {
+                    var lab = document.createElement("label");
+                    lab.className = "switch";
+                    var ck = document.createElement("input");
+                    ck.type = "checkbox"; ck.checked = checked;
+                    ck.onchange = function () { onChange(ck.checked); };
+                    var tr2 = document.createElement("span");
+                    tr2.className = "track";
+                    lab.appendChild(ck); lab.appendChild(tr2); lab.appendChild(document.createTextNode(text));
+                    return lab;
+                }
+                var tsNow = b.text || {};
+                srow("Nombre", [toggleSw("Mostrar el nombre en el botón", tsNow.show !== false, function (on) { T().show = on ? undefined : false; styleChanged(); })]);
+                var posSel = document.createElement("select");
+                posSel.className = "mini";
+                [["bottom", "Abajo"], ["center", "En el centro"], ["top", "Arriba"]].forEach(function (o) {
+                    var op = document.createElement("option");
+                    op.value = o[0]; op.textContent = o[1];
+                    if ((tsNow.pos || "bottom") === o[0]) op.selected = true;
+                    posSel.appendChild(op);
+                });
+                posSel.onchange = function () { T().pos = posSel.value === "bottom" ? undefined : posSel.value; styleChanged(); };
+                srow("Posición", [posSel]);
+                var szR = document.createElement("input");
+                szR.type = "range"; szR.min = 6; szR.max = 24; szR.step = 0.5;
+                szR.value = tsNow.size || 8.5;
+                var szV = document.createElement("span");
+                szV.className = "hint"; szV.style.margin = "0";
+                szV.textContent = tsNow.size ? tsNow.size + " px" : "automático";
+                szR.oninput = function () { T().size = Number(szR.value); szV.textContent = szR.value + " px"; styleChanged(); };
+                srow("Tamaño", [szR, szV, smallBtn("Automático", "", function () { if (b.text) delete b.text.size; szR.value = 8.5; szV.textContent = "automático"; styleChanged(); })]);
+                var tcInp = document.createElement("input");
+                tcInp.type = "color";
+                tcInp.value = /^#[0-9a-fA-F]{6}$/.test(tsNow.color || "") ? tsNow.color : "#2f3e52";
+                var tcV = document.createElement("span");
+                tcV.className = "hint"; tcV.style.margin = "0";
+                tcV.textContent = tsNow.color ? "Color elegido" : "automático";
+                tcInp.oninput = function () { T().color = tcInp.value; tcV.textContent = "Color elegido"; styleChanged(); };
+                srow("Color", [tcInp, tcV, smallBtn("Automático", "", function () { if (b.text) delete b.text.color; tcV.textContent = "automático"; styleChanged(); })]);
+                var fSel = document.createElement("select");
+                fSel.className = "mini";
+                FONT_LIST.forEach(function (o) {
+                    var op = document.createElement("option");
+                    op.value = o[0]; op.textContent = o[1];
+                    if ((tsNow.font || "sans") === o[0]) op.selected = true;
+                    fSel.appendChild(op);
+                });
+                fSel.onchange = function () { T().font = fSel.value === "sans" ? undefined : fSel.value; styleChanged(); };
+                srow("Tipografía", [fSel]);
+                srow("Estilo", [toggleSw("Negrita", !!tsNow.bold, function (on) { T().bold = on ? true : undefined; styleChanged(); }),
+                    toggleSw("Cursiva", !!tsNow.italic, function (on) { T().italic = on ? true : undefined; styleChanged(); })]);
+                refreshPreview();
+                inner.appendChild(gs);
 
                 // ===== 3. Cuando está abierto =====
                 var isSys = act.type === "system";
                 if (!b.builtin && kind !== "open_mixer" && kind !== "open_spotify" && !isSys) {
-                    var g3 = group("3", "Cuando el programa está abierto", "El botón se ilumina con un color mientras ese programa está abierto en la PC.");
+                    var g3 = group("4", "Cuando el programa está abierto", "El botón se ilumina con un color mientras ese programa está abierto en la PC.");
                     var detInp = textInput(b.detect || "", function (v) { b.detect = v.trim(); }, "ej: msedge.exe");
                     var fDet = field("Programa a detectar (nombre del .exe)", detInp);
                     var hint = document.createElement("div");
@@ -1320,7 +1755,7 @@
                     autoLbl.style.margin = "0";
                     colInp.oninput = function () { b.accent = colInp.value; csw.style.background = colInp.value; markDirty(); autoLbl.textContent = "Color elegido a mano"; };
                     autoLbl.textContent = manual ? "Color elegido a mano" : (b.icon ? "Automático (color principal del ícono)" : "Automático (verde)");
-                    if (!manual && b.icon) {
+                    if (!manual && b.icon && !isBuiltinIcon(b.icon)) {
                         editorDominant(b.icon, function (c) { if (c && !b.accent) { csw.style.background = c; colInp.value = c; } });
                     }
                     cr.appendChild(csw);
@@ -1332,13 +1767,221 @@
                     inner.appendChild(g3);
                 }
 
+                if (!b.builtin) {
+                    var curL = curList(), dests = [];
+                    eachList(function (list, prof, path, label) {
+                        if (list === curL || insideOf(b, list)) return;
+                        dests.push({ list: list, prof: prof, path: path, label: label });
+                    });
+                    if (dests.length) {
+                        var gm = group("5", "Dónde está este botón", "Pasalo a otra carpeta o a otro perfil.");
+                        var mvSel = document.createElement("select");
+                        var m0 = document.createElement("option");
+                        m0.value = ""; m0.textContent = "Mover a…";
+                        mvSel.appendChild(m0);
+                        dests.forEach(function (d, i) {
+                            var op = document.createElement("option");
+                            op.value = String(i); op.textContent = d.label;
+                            mvSel.appendChild(op);
+                        });
+                        mvSel.onchange = function () {
+                            if (mvSel.value === "") return;
+                            var d = dests[Number(mvSel.value)];
+                            curL.splice(idx, 1);
+                            d.list.push(b);
+                            navProfile = d.prof; navPath = d.path.slice();
+                            selIdx = d.list.length - 1;
+                            markDirty();
+                            renderButtons();
+                            setStatus("Botón movido a “" + d.label + "”");
+                        };
+                        gm.appendChild(field("Mover a", mvSel));
+                        inner.appendChild(gm);
+                    }
+                }
+
                 box.appendChild(inner);
+            }
+
+            function renderNavBar() {
+                var bar = $("navBar");
+                bar.innerHTML = "";
+                var fs = navFolders();
+                bar.classList.toggle("in-folder", fs.length > 0);
+                if (fs.length) {
+                    bar.appendChild(smallBtn("‹ Salir de la carpeta", "", function () { navPath.pop(); selIdx = 0; $("md").classList.remove("detail-open"); renderButtons(); }));
+                    var cr = document.createElement("span");
+                    cr.className = "crumb";
+                    cr.textContent = "Carpeta: " + fs.map(function (f) { return f.label || "Carpeta"; }).join(" › ");
+                    bar.appendChild(cr);
+                    return;
+                }
+                if (navAsk) {
+                    var lb = document.createElement("span");
+                    lb.className = "lbl"; lb.textContent = navAsk.label;
+                    bar.appendChild(lb);
+                    var inp = document.createElement("input");
+                    inp.type = "text"; inp.value = navAsk.value || ""; inp.maxLength = 40;
+                    var ok = function () { var v = inp.value.trim(); if (!v) return; var cb = navAsk.cb; navAsk = null; cb(v); };
+                    inp.onkeydown = function (e) { if (e.key === "Enter") ok(); if (e.key === "Escape") { navAsk = null; renderNavBar(); } };
+                    bar.appendChild(inp);
+                    bar.appendChild(smallBtn("Aceptar", "btn-primary", ok));
+                    bar.appendChild(smallBtn("Cancelar", "", function () { navAsk = null; renderNavBar(); }));
+                    setTimeout(function () { inp.focus(); inp.select(); }, 0);
+                    return;
+                }
+                var l = document.createElement("span");
+                l.className = "lbl"; l.textContent = "Perfil:";
+                bar.appendChild(l);
+                var sel = document.createElement("select");
+                [["", configData.main_name || "Principal"]].concat((configData.profiles || []).map(function (p) { return [p.id, p.name || "Perfil"]; })).forEach(function (o) {
+                    var op = document.createElement("option");
+                    op.value = o[0]; op.textContent = o[1];
+                    if (o[0] === navProfile) op.selected = true;
+                    sel.appendChild(op);
+                });
+                sel.onchange = function () { navProfile = sel.value; navPath = []; selIdx = 0; $("md").classList.remove("detail-open"); renderButtons(); };
+                bar.appendChild(sel);
+                bar.appendChild(smallBtn("+ Perfil", "", function () {
+                    navAsk = { label: "Nombre del perfil:", value: "", cb: function (v) {
+                        var np = { id: "p_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: v.slice(0, 40), buttons: [] };
+                        (configData.profiles = configData.profiles || []).push(np);
+                        navProfile = np.id; navPath = []; selIdx = 0;
+                        markDirty(); renderButtons();
+                        setStatus("Perfil “" + np.name + "” creado. Al guardar se le suman el Mixer y el Ecualizador.");
+                    } };
+                    renderNavBar();
+                }, "Un perfil es un grupo de botones distinto (por ejemplo, uno por juego). En el celular se elige de una lista."));
+                bar.appendChild(smallBtn("Renombrar", "", function () {
+                    var cur = navProfile ? profileById(navProfile) : null;
+                    navAsk = { label: "Nuevo nombre:", value: cur ? cur.name : (configData.main_name || "Principal"), cb: function (v) {
+                        if (cur) cur.name = v.slice(0, 40); else configData.main_name = v.slice(0, 40);
+                        markDirty(); renderNavBar();
+                    } };
+                    renderNavBar();
+                }));
+                var pcur = navProfile ? profileById(navProfile) : null;
+                var pIcon = pcur ? (pcur.icon || "") : (configData.main_icon || "");
+                var pth = document.createElement("img");
+                pth.className = "pf-thumb"; pth.alt = "";
+                if (pIcon) pth.src = iconSrc(pIcon); else pth.style.visibility = "hidden";
+                bar.appendChild(pth);
+                var isel = document.createElement("select");
+                isel.title = "Ícono de este perfil: es el círculo que se ve en el celular";
+                var io = document.createElement("option");
+                io.value = ""; io.textContent = "Ícono del perfil: automático";
+                isel.appendChild(io);
+                appendIconGroups(isel, pIcon);
+                isel.onchange = function () {
+                    if (pcur) pcur.icon = isel.value; else configData.main_icon = isel.value;
+                    markDirty(); renderNavBar();
+                };
+                bar.appendChild(isel);
+                if (navProfile) {
+                    bar.appendChild(smallBtn("Eliminar perfil", "btn-danger", function () {
+                        var pr = profileById(navProfile);
+                        if (!pr) return;
+                        if (!confirm("¿Eliminar el perfil “" + pr.name + "” con todos sus botones?")) return;
+                        configData.profiles = configData.profiles.filter(function (x) { return x !== pr; });
+                        navProfile = ""; navPath = []; selIdx = 0;
+                        markDirty(); renderButtons();
+                    }));
+                }
+            }
+
+            // ---------- Conexión (dirección + QR) ----------
+            function copyText(t) {
+                function fallback() {
+                    var ta = document.createElement("textarea");
+                    ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+                    document.body.appendChild(ta); ta.select();
+                    var ok = false;
+                    try { ok = document.execCommand("copy"); } catch (e) { }
+                    document.body.removeChild(ta);
+                    setStatus(ok ? "Dirección copiada" : "No pude copiarla: seleccionala y copiala a mano", !ok);
+                }
+                if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { setStatus("Dirección copiada"); }, fallback);
+                else fallback();
+            }
+            function renderConn() {
+                var box = $("connBox");
+                box.innerHTML = "";
+                var addrs = (netInfo && netInfo.addresses) || [];
+                if (!addrs.length) {
+                    var none = document.createElement("span");
+                    none.className = "hint";
+                    none.textContent = "No encontré la dirección de esta PC. Revisá que estés conectado a una red y mirá tu IP con el comando ipconfig (IPv4): la dirección es http://ESA-IP:" + ((netInfo && netInfo.port) || 8000);
+                    box.appendChild(none);
+                    return;
+                }
+                var cur = box._sel || addrs[0].url;
+                var left = document.createElement("div");
+                left.style.cssText = "flex:1 1 260px;min-width:0";
+                var u = document.createElement("div");
+                u.className = "conn-url";
+                u.textContent = cur;
+                left.appendChild(u);
+                var tl = document.createElement("div");
+                tl.className = "icon-tools";
+                tl.appendChild(smallBtn("Copiar dirección", "btn-primary", function () { copyText(cur); }));
+                left.appendChild(tl);
+                if (addrs.length > 1) {
+                    var oh = document.createElement("div");
+                    oh.className = "hint"; oh.style.marginTop = "12px";
+                    oh.textContent = "Esta PC tiene varias direcciones. Si la primera no abre en el celular, probá con las otras (algunas son de VPN o máquinas virtuales):";
+                    left.appendChild(oh);
+                    var ot = document.createElement("div");
+                    ot.className = "conn-others";
+                    addrs.forEach(function (a) {
+                        var bt = smallBtn(a.ip + (a.virtual ? " · virtual" : ""), a.url === cur ? "sel" : "", function () { box._sel = a.url; renderConn(); }, a.name);
+                        ot.appendChild(bt);
+                    });
+                    left.appendChild(ot);
+                }
+                var h = document.createElement("div");
+                h.className = "hint"; h.style.marginTop = "12px";
+                h.textContent = "Nombre de esta PC: " + (netInfo.host || "?") + ". Para fijar la dirección y que no cambie, reservale una IP a la PC en el router.";
+                left.appendChild(h);
+                box.appendChild(left);
+                var qr = document.createElement("img");
+                qr.className = "conn-qr"; qr.alt = "Código QR de la dirección";
+                qr.src = "/api/qr?text=" + encodeURIComponent(cur);
+                qr.onerror = function () { qr.style.display = "none"; };
+                box.appendChild(qr);
+            }
+            function loadNetwork() {
+                api("/api/network").then(function (r) { netInfo = r; renderConn(); }).catch(function () { renderConn(); });
+            }
+
+            // ---------- Integraciones: OBS ----------
+            function renderObsSettings() {
+                var o = (configData.settings || {}).obs || {};
+                $("obsEnabled").checked = !!o.enabled;
+                $("obsHost").value = o.host || "";
+                $("obsPort").value = o.port || "";
+                $("obsPass").value = o.password || "";
+            }
+            function paintObs() {
+                var el = $("obsStatus");
+                var cls = "obs-status", t;
+                if (obsInfo.connected) {
+                    t = "Conectado a OBS" + (obsInfo.scene ? " · escena actual: " + obsInfo.scene : "") + (obsInfo.recording ? " · grabando" : "") + (obsInfo.streaming ? " · transmitiendo" : "");
+                    cls += " ok";
+                } else if (obsInfo.error) { t = obsInfo.error; cls += " err"; }
+                else if (obsInfo.enabled) t = "Conectando…";
+                else t = "Desactivado. Activá “Conectar con OBS”, tocá Guardar y listo.";
+                el.className = cls;
+                el.textContent = t;
+                $("obsScenes").textContent = obsInfo.connected && (obsInfo.scenes || []).length ? "Escenas encontradas: " + obsInfo.scenes.join(", ") : "";
+            }
+            function refreshObs() {
+                api("/api/obs").then(function (r) { if (r) { obsInfo = r; paintObs(); } }).catch(function () { });
             }
 
             function renderButtons() { renderList(); renderDetail(); }
 
             function moveBtn(idx, d) {
-                var j = idx + d, a = configData.buttons;
+                var j = idx + d, a = curList();
                 if (j < 0 || j >= a.length) return;
                 var t = a[idx]; a[idx] = a[j]; a[j] = t;
                 selIdx = j;
@@ -1347,10 +1990,10 @@
             }
 
             window.addButton = function () {
-                if (!Array.isArray(configData.buttons)) configData.buttons = [];
-                var n = configData.buttons.length + 1;
-                configData.buttons.push({ id: newId(), label: "Botón " + n, icon: "", color: "#2563eb", action: defaultAction("launch") });
-                selIdx = configData.buttons.length - 1;
+                var lst = curList();
+                var n = lst.length + 1;
+                lst.push({ id: newId(), label: "Botón " + n, icon: "", color: "#2563eb", action: defaultAction("launch") });
+                selIdx = lst.length - 1;
                 markDirty();
                 showPage("buttons");
                 renderButtons();
@@ -1363,18 +2006,22 @@
 
             // Revisa que cada botón tenga lo mínimo para funcionar
             function validate() {
-                var btns = configData.buttons || [];
-                for (var i = 0; i < btns.length; i++) {
-                    var m = missingOf(btns[i]);
-                    if (m) return { idx: i, n: i + 1, role: m };
-                }
-                return null;
+                var bad = null;
+                eachList(function (list, prof, path) {
+                    if (bad) return;
+                    for (var i = 0; i < list.length; i++) {
+                        var m = missingOf(list[i]);
+                        if (m) { bad = { prof: prof, path: path.slice(), idx: i, n: i + 1, role: m }; return; }
+                    }
+                });
+                return bad;
             }
 
             window.saveConfig = function () {
                 var bad = validate();
                 if (bad) {
                     showPage("buttons");
+                    navProfile = bad.prof; navPath = bad.path;
                     selectButton(bad.idx);
                     var el = $("buttonDetail").querySelector("[data-role=" + bad.role + "]");
                     if (el) { el.classList.add("bad"); el.focus(); }
@@ -1395,10 +2042,18 @@
                     lat: Number($("weatherLat").value) || -34.92,
                     lon: Number($("weatherLon").value) || -57.95
                 };
-                configData.buttons.forEach(function (b) {
-                    if (!b.id) b.id = newId();
-                    if (!b.color) b.color = "#2563eb";
-                    b.label = (b.label || "").trim() || "Botón";
+                s.obs = {
+                    enabled: $("obsEnabled").checked,
+                    host: $("obsHost").value.trim() || "127.0.0.1",
+                    port: Number($("obsPort").value) || 4455,
+                    password: $("obsPass").value
+                };
+                eachList(function (list) {
+                    list.forEach(function (b) {
+                        if (!b.id) b.id = newId();
+                        if (!b.color) b.color = "#2563eb";
+                        b.label = (b.label || "").trim() || "Botón";
+                    });
                 });
 
                 var body = Object.assign({}, configData);
@@ -1409,8 +2064,17 @@
                     sb.disabled = false;
                     setDirty(false);
                     setStatus("Guardado y enviado al deck");
-                    renderList();
-                    return true;
+                    // El servidor agrega los botones fijos de cada perfil: se vuelve a leer para verlos
+                    return api("/api/config").then(function (cfg) {
+                        if (cfg && Array.isArray(cfg.buttons)) {
+                            cfg.settings = cfg.settings || {};
+                            configData = cfg;
+                            renderSettings();
+                            renderObsSettings();
+                            renderButtons();
+                        }
+                        return true;
+                    }).catch(function () { renderList(); return true; });
                 }).catch(function (err) { sb.disabled = false; setStatus("Error al guardar: " + err.message, true); return false; });
             };
 
@@ -1425,18 +2089,26 @@
             Promise.all([
                 api("/api/config"),
                 api("/api/icons").catch(function () { return []; }),
-                api("/api/scripts").catch(function () { return []; })
+                api("/api/scripts").catch(function () { return []; }),
+                api("/api/icon_dirs").catch(function () { return []; })
             ]).then(function (res) {
                 configData = res[0] || { settings: {}, buttons: [] };
                 configData.settings = configData.settings || {};
                 configData.buttons = Array.isArray(configData.buttons) ? configData.buttons : [];
                 if (Array.isArray(res[1])) availableIcons = res[1];
                 if (Array.isArray(res[2])) scripts = res[2];
+                if (Array.isArray(res[3])) iconDirs = res[3];
+                configData.profiles = Array.isArray(configData.profiles) ? configData.profiles : [];
                 renderSettings();
+                renderObsSettings();
                 renderButtons();
+                loadNetwork();
+                refreshObs();
+                setInterval(refreshObs, 3000);
+                if (location.hash === "#conexion") showPage("phone");
                 $("gridCols").addEventListener("change", renderList);
-                ["gridCols", "telemetryInterval", "lhmUrl", "pingHost", "pingPort", "lanToken", "weatherCity", "weatherLat", "weatherLon"]
-                    .forEach(function (id) { $(id).addEventListener("input", markDirty); });
+                ["gridCols", "telemetryInterval", "lhmUrl", "pingHost", "pingPort", "lanToken", "weatherCity", "weatherLat", "weatherLon", "obsEnabled", "obsHost", "obsPort", "obsPass"]
+                    .forEach(function (id) { $(id).addEventListener("input", markDirty); $(id).addEventListener("change", markDirty); });
             }).catch(function () {
                 renderSettings();
                 renderButtons();

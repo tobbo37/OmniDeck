@@ -75,9 +75,20 @@ function Stop-All {
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
+# Arranca un programa SIN ninguna ventana (ni siquiera una consola en blanco, como pasa con Windows Terminal)
+function Start-Hidden([string]$exe, [string]$exeArgs, [string]$dir) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe
+    $psi.Arguments = $exeArgs
+    $psi.WorkingDirectory = $dir
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    [System.Diagnostics.Process]::Start($psi) | Out-Null
+}
+
 function Start-Tray {
-    $a = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $root 'bandeja.ps1') + '"'
-    Start-Process powershell.exe -ArgumentList $a -WorkingDirectory $root -WindowStyle Hidden
+    # bandeja.vbs la abre sin ninguna ventana
+    Start-Process wscript.exe -ArgumentList ('//B //Nologo "' + (Join-Path $root 'bandeja.vbs') + '"') -WorkingDirectory $root
 }
 
 function Start-Server {
@@ -86,7 +97,7 @@ function Start-Server {
     $logFile = Join-Path $logDir 'servidor.log'
     if (-not (Test-Path $logDir)) { New-Item -ItemType Directory $logDir | Out-Null }
     $a = '/c ""' + $py + '" -m uvicorn app.main:app --host 0.0.0.0 --port 8000 >> "' + $logFile + '" 2>&1"'
-    Start-Process cmd.exe -ArgumentList $a -WorkingDirectory $root -WindowStyle Hidden
+    Start-Hidden 'cmd.exe' $a $root
 }
 
 # ---------------- Dependencias de Python ----------------
